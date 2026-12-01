@@ -54,7 +54,7 @@ export default function Home(props: Props) {
 				Alistair Smith
 			</h1>
 
-			<div className="space-y-4">
+			<div className="space-y-4 text-pretty">
 				<p>
 					I work at{' '}
 					<Link href="https://www.anthropic.com/" target="_blank">
@@ -97,7 +97,7 @@ export default function Home(props: Props) {
 				</p>
 			</div>
 
-			<section className="mt-16">
+			<section className="mt-16 text-pretty">
 				<h2 className={boxHd}>writing</h2>
 				<PostListing posts={visible} />
 			</section>

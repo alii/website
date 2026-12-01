@@ -96,6 +96,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 				justifyContent: 'space-between',
 				width: '100%',
 				height: '100%',
+				boxSizing: 'border-box',
 				padding: PADDING,
 				backgroundColor: PAPER,
 				fontFamily: 'Karla, sans-serif',

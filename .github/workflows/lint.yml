@@ -14,10 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # bun lint, bun fmt and bun check are only in canary for now
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: canary
+          bun-version: 1.4.5
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -25,7 +24,7 @@ jobs:
           CI: true
 
       - name: Lint
-        run: bun lint
+        run: bunx eslint .
         env:
           CI: true
 
