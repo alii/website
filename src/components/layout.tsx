@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
-import {wrap} from '../ui';
+import {row, rowLabel, wrap} from '../ui';
 
 const footerLinks = [
 	{href: '/', label: 'home'},
@@ -15,14 +15,16 @@ export function Layout({children}: {children: ReactNode}) {
 		<div className={clsx(wrap, 'flex min-h-screen flex-col py-20 max-sm:py-10')}>
 			<main className="flex-1">{children}</main>
 
-			<footer className="mt-24 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-stone-400 dark:text-stone-500">
-				<span>&copy; {new Date().getFullYear()} Alistair Smith</span>
+			<footer className="mt-24 -mb-2 flex flex-wrap items-center text-[13px] text-stone-400 dark:text-stone-500">
+				<span className="py-2 pr-2">&copy; {new Date().getFullYear()} Alistair Smith</span>
 				{footerLinks.map(link => {
-					const className = 'text-stone-400 no-underline hover:underline dark:text-stone-500';
-
 					return (
-						<Link key={link.href} href={link.href} className={className}>
-							{link.label}
+						<Link
+							key={link.href}
+							href={link.href}
+							className={clsx(row, 'px-2 py-2 text-stone-400 dark:text-stone-500')}
+						>
+							<span className={clsx(rowLabel, 'group-hover:underline')}>{link.label}</span>
 						</Link>
 					);
 				})}

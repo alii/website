@@ -1,22 +1,7 @@
 import Router from 'next/router';
 import {createRenderer} from './renderer';
 
-// How far the glass bulges. Fingers give no hover to correct for (see `aim`),
-// so touch screens get a flatter tube.
-const CURVE = [0.028, 0.04] as const;
-const CURVE_TOUCH = [0.008, 0.008] as const;
-
-const POWER_ON_MS = 750;
 const SCROLL_KEYS = new Set([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
-
-function supported() {
-	return (
-		'requestPaint' in HTMLCanvasElement.prototype &&
-		'updateElementGeometry' in HTMLCanvasElement.prototype &&
-		'WebGL2RenderingContext' in window &&
-		'texElementSubImage2D' in WebGL2RenderingContext.prototype
-	);
-}
 
 function move(node: Element, parent: Element, before: Node | null) {
 	// moveBefore keeps focus, animations and playing videos going
@@ -32,14 +17,24 @@ function move(node: Element, parent: Element, before: Node | null) {
  * accessibility tree for it. We only take over how it's painted. React can't
  * tell, because it only cares about what's inside its root.
  *
- * Browsers without HTML-in-canvas are left alone and get the normal site.
+ * The script in boot.ts decides whether this browser can do it. If not, it's left
+ * alone and gets the normal site.
  */
 export function startCrt(): () => void {
-	const wanted = !matchMedia('(forced-colors: active), (prefers-contrast: more)').matches;
 	const root = document.getElementById('__next');
-	if (!wanted || !root || !supported()) return () => {};
+	if (!root || !('crt' in document.documentElement.dataset)) return () => {};
 
-	let stop = mount(root);
+	let stop = () => {};
+	let cancelled = false;
+
+	// Wait for the fonts, so the text doesn't visibly change twice
+	void Promise.allSettled([
+		document.fonts.load('400 16px Beam'),
+		document.fonts.load('700 16px Beam'),
+		document.fonts.load('400 16px Beam Mono'),
+	]).then(() => {
+		if (!cancelled) stop = mount(root);
+	});
 
 	// A printed canvas would come out as a photo of a screen
 	const beforePrint = () => stop();
@@ -48,6 +43,7 @@ export function startCrt(): () => void {
 	addEventListener('afterprint', afterPrint);
 
 	return () => {
+		cancelled = true;
 		removeEventListener('beforeprint', beforePrint);
 		removeEventListener('afterprint', afterPrint);
 		stop();
@@ -55,7 +51,8 @@ export function startCrt(): () => void {
 }
 
 function mount(root: HTMLElement): () => void {
-	const curve = matchMedia('(pointer: coarse)').matches ? CURVE_TOUCH : CURVE;
+	const page = document.documentElement.classList;
+
 	const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 	const canvas = document.createElement('canvas');
@@ -64,14 +61,16 @@ function mount(root: HTMLElement): () => void {
 	canvas.width = Math.round(innerWidth * devicePixelRatio);
 	canvas.height = Math.round(innerHeight * devicePixelRatio);
 
-	let renderer: ReturnType<typeof createRenderer>;
+	let renderer: ReturnType<typeof createRenderer> | undefined;
 	try {
-		renderer = createRenderer(canvas, curve);
+		renderer = createRenderer(canvas);
 	} catch (error) {
 		console.error(error);
+	}
+	if (!renderer) {
+		page.remove('crt-wait');
 		return () => {};
 	}
-	if (!renderer) return () => {};
 	const crt = renderer;
 
 	const screen = document.createElement('div');
@@ -88,24 +87,41 @@ function mount(root: HTMLElement): () => void {
 	document.body.prepend(canvas);
 	move(root, screen, null);
 	root.tabIndex = -1;
-	document.documentElement.classList.add('crt-on');
+	// Swap these together. With neither, the browser would fetch the normal fonts.
+	page.add('crt-on');
+	page.remove('crt-wait');
+
+	const matchPaper = () => {
+		const rgb = getComputedStyle(screen).backgroundColor.match(/\d+/g) ?? [];
+		crt.setPaper(rgb.slice(0, 3).map(n => Number(n) / 255));
+		canvas.requestPaint();
+	};
+	matchPaper();
+	matchMedia('(prefers-color-scheme: dark)').addEventListener('change', matchPaper, {signal});
 
 	const restoreScroll = trackScroll(root, pageScroll);
+	const resumeDiagrams = pauseDiagrams(root);
 
 	let captured = false;
 	let stopped = false;
-	let frame = 0;
-	let last = 0;
-	let startedAt = reduced.matches || sessionStorage.getItem('crt-warm') ? -Infinity : 0;
-	sessionStorage.setItem('crt-warm', '1');
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let lastPaint = 0;
+	let lastInput = 0;
 
-	const draw = (now: number) => {
-		if (startedAt === 0) startedAt = now;
-		crt.draw(now, now - last, Math.min(1, (now - startedAt) / POWER_ON_MS), !reduced.matches);
-		last = now;
-	};
-
+	// We only draw when the page changes. Small animations change it constantly,
+	// so unless you're doing something, those get 30fps instead of the full rate.
 	canvas.onpaint = () => {
+		const now = performance.now();
+		const wait = 32 - (now - lastPaint);
+		if (captured && wait > 0 && now - lastInput > 400) {
+			timer ??= setTimeout(() => {
+				timer = undefined;
+				canvas.requestPaint();
+			}, wait);
+			return;
+		}
+		lastPaint = now;
+
 		try {
 			crt.capture(screen);
 		} catch (error) {
@@ -113,59 +129,47 @@ function mount(root: HTMLElement): () => void {
 			queueMicrotask(stop);
 			return;
 		}
+
 		if (!captured) {
 			captured = true;
-			aim(innerWidth / 2, innerHeight / 2);
+			// The picture lines up with the DOM, so clicks land where they look like they do
+			canvas.updateElementGeometry(screen, {canvasTransform: new DOMMatrix()});
 		}
-		draw(performance.now());
+
+		draw(now);
 	};
-	canvas.requestPaint();
 
-	// Static and flicker keep moving when the page doesn't, at about 30fps.
-	// When the page does change, onpaint has drawn already and this skips.
-	const tick = (now: number) => {
-		frame = requestAnimationFrame(tick);
-		const warming = now - startedAt < POWER_ON_MS + 100;
-		if (!captured || (reduced.matches && !warming)) return;
-		if (now - last > (warming ? 10 : 30)) draw(now);
-	};
-	frame = requestAnimationFrame(tick);
+	let lastDraw = 0;
+	let fading = 0;
+	let burning: ReturnType<typeof setTimeout> | undefined;
 
-	// The picture is bent but the DOM isn't, and the browser only lets us tell
-	// it about flat transforms. So we give it the flat transform that is exactly
-	// right underneath the pointer, and redo that whenever the pointer moves.
-	function aim(x: number, y: number) {
-		const w = innerWidth;
-		const h = innerHeight;
-		const cx = (x / w) * 2 - 1;
-		const cy = (y / h) * 2 - 1;
-		const bx = 1 + curve[0] * cy * cy;
-		const by = 1 + curve[1] * cx * cx;
+	function draw(now: number) {
+		crt.draw(Math.min(now - lastDraw, 150), !reduced.matches);
+		lastDraw = now;
 
-		// Moves a point on the glass to a point on the page, then inverted
-		const slope = new DOMMatrix([
-			bx,
-			(cy * curve[1] * 2 * cx * h) / w,
-			(cx * curve[0] * 2 * cy * w) / h,
-			by,
-			0,
-			0,
-		]);
-		const pageX = ((cx * bx + 1) / 2) * w;
-		const pageY = ((cy * by + 1) / 2) * h;
-
-		const transform = new DOMMatrix()
-			.translate(x, y)
-			.multiply(slope.inverse())
-			.translate(-pageX, -pageY);
-		canvas.updateElementGeometry(screen, {canvasTransform: transform});
+		// The page can stop changing while the phosphor is still catching up. After
+		// you've moved something, that needs a smooth fade. Otherwise it's only
+		// burn-in, which needs a few frames a second, and then we can rest.
+		clearTimeout(burning);
+		cancelAnimationFrame(fading);
+		if (now - lastInput < 1500) fading = requestAnimationFrame(redraw);
+		else if (now - lastPaint < 25_000) burning = setTimeout(redraw, 200);
 	}
 
-	const onPointer = (event: PointerEvent) => {
-		if (captured) aim(event.clientX, event.clientY);
-	};
-	addEventListener('pointermove', onPointer, {capture: true, passive: true, signal});
-	addEventListener('pointerdown', onPointer, {capture: true, passive: true, signal});
+	function redraw() {
+		const now = performance.now();
+		// While the page is painting, onpaint does the drawing. This runs first in
+		// each frame, so without the check we'd draw everything twice.
+		if (now - lastDraw < 12 || now - lastPaint < 20) fading = requestAnimationFrame(redraw);
+		else draw(now);
+	}
+
+	canvas.requestPaint();
+
+	const onInput = () => (lastInput = performance.now());
+	for (const type of ['wheel', 'scroll', 'keydown', 'pointermove', 'pointerdown', 'touchmove']) {
+		addEventListener(type, onInput, {capture: true, passive: true, signal});
+	}
 
 	addEventListener(
 		'resize',
@@ -174,6 +178,7 @@ function mount(root: HTMLElement): () => void {
 				Math.round(innerWidth * devicePixelRatio),
 				Math.round(innerHeight * devicePixelRatio),
 			);
+			onInput();
 			canvas.requestPaint();
 		},
 		{signal},
@@ -191,26 +196,20 @@ function mount(root: HTMLElement): () => void {
 		{capture: true, signal},
 	);
 
-	// The bezel isn't part of the page, but scrolling over it should still work
-	canvas.addEventListener(
-		'wheel',
-		event => {
-			if (event.target === canvas) root.scrollBy(event.deltaX, event.deltaY);
-		},
-		{passive: true, signal},
-	);
-
 	canvas.addEventListener('webglcontextlost', () => stop(), {signal});
 
 	function stop() {
 		if (stopped) return;
 		stopped = true;
 		abort.abort();
-		cancelAnimationFrame(frame);
+		clearTimeout(timer);
+		clearTimeout(burning);
+		cancelAnimationFrame(fading);
 		canvas.onpaint = null;
 
 		const top = root.scrollTop;
 		restoreScroll();
+		resumeDiagrams();
 		document.documentElement.classList.remove('crt-on');
 		move(root, placeholder.parentElement!, placeholder);
 		placeholder.remove();
@@ -241,11 +240,22 @@ function trackScroll(root: HTMLElement, pageScroll: number) {
 	let returningTo: number | null = null;
 	let navigating = false;
 
-	const onScroll = () => {
+	let saving: ReturnType<typeof setTimeout> | undefined;
+	const save = () => {
+		clearTimeout(saving);
+		saving = undefined;
 		if (!navigating) sessionStorage.setItem(key(), String(Math.round(root.scrollTop)));
 	};
+	// Storage is slow, so don't touch it in the middle of a scroll
+	const onScroll = () => {
+		saving ??= setTimeout(save, 200);
+	};
 	const onPopState = () => (returningTo = saved());
-	const onStart = () => (navigating = true);
+	const onStart = () => {
+		clearTimeout(saving);
+		saving = undefined;
+		navigating = true;
+	};
 	const onDone = () => {
 		navigating = false;
 		if (returningTo !== null) root.scrollTop = returningTo;
@@ -253,6 +263,7 @@ function trackScroll(root: HTMLElement, pageScroll: number) {
 	};
 
 	root.addEventListener('scroll', onScroll, {passive: true});
+	addEventListener('pagehide', save);
 	addEventListener('popstate', onPopState);
 	Router.events.on('routeChangeStart', onStart);
 	Router.events.on('routeChangeComplete', onDone);
@@ -261,11 +272,45 @@ function trackScroll(root: HTMLElement, pageScroll: number) {
 
 	return () => {
 		window.scrollTo = windowScrollTo;
+		clearTimeout(saving);
 		root.removeEventListener('scroll', onScroll);
+		removeEventListener('pagehide', save);
 		removeEventListener('popstate', onPopState);
 		Router.events.off('routeChangeStart', onStart);
 		Router.events.off('routeChangeComplete', onDone);
 		Router.events.off('routeChangeError', onDone);
 		Router.events.off('hashChangeComplete', onDone);
+	};
+}
+
+/**
+ * Animated diagrams make the browser repaint the whole page every frame, even when
+ * they've been scrolled out of sight. This pauses them until they're back.
+ */
+function pauseDiagrams(root: HTMLElement) {
+	const observer = new IntersectionObserver(
+		entries => {
+			for (const {target, isIntersecting} of entries) {
+				if (isIntersecting) (target as SVGSVGElement).unpauseAnimations();
+				else (target as SVGSVGElement).pauseAnimations();
+			}
+		},
+		{root, rootMargin: '50px'},
+	);
+
+	let diagrams: SVGSVGElement[] = [];
+	const find = () => {
+		observer.disconnect();
+		diagrams = [...root.querySelectorAll<SVGSVGElement>('svg:has(animate, animateMotion)')];
+		for (const svg of diagrams) observer.observe(svg);
+	};
+
+	find();
+	Router.events.on('routeChangeComplete', find);
+
+	return () => {
+		Router.events.off('routeChangeComplete', find);
+		observer.disconnect();
+		for (const svg of diagrams) svg.unpauseAnimations();
 	};
 }

@@ -2,13 +2,19 @@ import clsx from 'clsx';
 import type {GetStaticPaths, GetStaticProps} from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
+import {renderToStaticMarkup} from 'react-dom/server';
+import type {Post} from '../blog/Post';
 import {posts} from '../blog/posts';
 import {Layout} from '../components/layout';
 import {Note} from '../components/note';
 import {muted, pageTitle} from '../ui';
 
+// Posts don't do anything in the browser, so it only gets their HTML. That keeps every
+// post's source, and the code that colours in code, out of the JavaScript bundle.
 interface Props {
-	readonly slug: string;
+	readonly post: Pick<Post, 'name' | 'slug' | 'hidden' | 'excerpt' | 'keywords'>;
+	readonly date: string;
+	readonly html: string;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -17,9 +23,7 @@ function fmtDate(date: Date) {
 	return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
-export default function PostPage({slug}: Props) {
-	const post = posts.find(post => post.slug === slug)!;
-
+export default function PostPage({post, date, html}: Props) {
 	return (
 		<Layout>
 			<Head>
@@ -46,7 +50,7 @@ export default function PostPage({slug}: Props) {
 				<header className="mb-12">
 					<h1 className={`mb-2 leading-tight ${pageTitle}`}>{post.name}</h1>
 
-					<p className={`text-[13px] ${muted}`}>{fmtDate(post.date)}</p>
+					<p className={`text-[13px] ${muted}`}>{date}</p>
 				</header>
 
 				<div
@@ -72,9 +76,8 @@ export default function PostPage({slug}: Props) {
 						// hover:prose-a:* binds :hover to .prose and lights up every link at once
 						'[&_a:hover]:decoration-orange-800 dark:[&_a:hover]:decoration-orange-300',
 					)}
-				>
-					{post.render()}
-				</div>
+					dangerouslySetInnerHTML={{__html: html}}
+				/>
 
 				<footer className="mt-16 text-[15px]">
 					<Link href="/">&larr; Home</Link>
@@ -94,7 +97,17 @@ export const getStaticProps: GetStaticProps<Props> = async ({params}) => {
 	}
 
 	return {
-		props: {slug},
+		props: {
+			post: {
+				name: post.name,
+				slug: post.slug,
+				hidden: post.hidden,
+				excerpt: post.excerpt,
+				keywords: post.keywords,
+			},
+			date: fmtDate(post.date),
+			html: renderToStaticMarkup(post.render()),
+		},
 	};
 };
 

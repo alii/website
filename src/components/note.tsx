@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import type {ReactNode} from 'react';
-import {VscCheck, VscInfo, VscWarning} from 'react-icons/vsc';
+import {CheckIcon, InfoIcon, WarningIcon} from './icons';
 
 export type NoteProps = {
 	readonly title?: string;
@@ -9,9 +9,9 @@ export type NoteProps = {
 };
 
 const icons = {
-	warning: <VscWarning className="mr-2 inline text-sm select-none" />,
-	info: <VscInfo className="mr-2 inline text-sm select-none" />,
-	success: <VscCheck className="mr-2 inline text-sm select-none" />,
+	warning: <WarningIcon className="mr-2 inline text-sm select-none" />,
+	info: <InfoIcon className="mr-2 inline text-sm select-none" />,
+	success: <CheckIcon className="mr-2 inline text-sm select-none" />,
 };
 
 const variants = {

@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import type {ReactNode} from 'react';
+import {ChevronLeftIcon, ChevronRightIcon, ErrorIcon, LinesIcon, TriangleIcon} from './icons';
 import {MacWindow} from './mac-window';
 
 // A static imitation of Safari's Web Inspector console: one evaluated input
@@ -15,57 +16,8 @@ const MONO =
 	'font-[Menlo,Monaco,ui-monospace,monospace] text-[12px] leading-[1.5] [font-variant-ligatures:none]';
 const RULE = 'border-[#e4e4e4] dark:border-[#3c3c3c]';
 
-function Chevron({dir, className}: {readonly dir: 'left' | 'right'; readonly className?: string}) {
-	return (
-		<svg viewBox="0 0 12 12" className={clsx('mt-[3px] size-3 shrink-0', className)} aria-hidden>
-			<path
-				d={dir === 'right' ? 'M4 2 L8.5 6 L4 10' : 'M8 2 L3.5 6 L8 10'}
-				fill="none"
-				stroke="currentColor"
-				strokeWidth="2"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
-		</svg>
-	);
-}
-
-function Triangle() {
-	return (
-		<svg
-			viewBox="0 0 12 12"
-			className="mt-[3px] size-3 shrink-0 fill-[#7a7a7a] dark:fill-[#9a9a9a]"
-			aria-hidden
-		>
-			<path d="M3 1.5 L10 6 L3 10.5 Z" />
-		</svg>
-	);
-}
-
-function ErrorIcon() {
-	return (
-		<svg viewBox="0 0 12 12" className="mt-[3px] size-3 shrink-0" aria-hidden>
-			<circle cx="6" cy="6" r="6" className="fill-[#e0241b] dark:fill-[#ff453a]" />
-			<path d="M6 2.6 V7" stroke="white" strokeWidth="1.8" strokeLinecap="round" />
-			<circle cx="6" cy="9.2" r="1" fill="white" />
-		</svg>
-	);
-}
-
-function LogIcon() {
-	return (
-		<svg
-			viewBox="0 0 12 12"
-			className="mt-[3px] size-3 shrink-0 stroke-[#7a7a7a] dark:stroke-[#9a9a9a]"
-			fill="none"
-			strokeWidth="1.5"
-			strokeLinecap="round"
-			aria-hidden
-		>
-			<path d="M2 3 H10 M2 6 H10 M2 9 H7" />
-		</svg>
-	);
-}
+const ICON = 'mt-[3px] size-3';
+const GREY = 'text-[#7a7a7a] dark:text-[#9a9a9a]';
 
 export function SafariConsole({
 	code,
@@ -84,7 +36,7 @@ export function SafariConsole({
 			<MacWindow title={title} className="w-full">
 				<div className={clsx(MONO, 'text-[#1d1d1f] dark:text-[#e6e6e6]')}>
 					<div className={clsx('flex items-start gap-2 border-b px-3 py-2', RULE)}>
-						<Chevron dir="right" className="text-[#7a7a7a] dark:text-[#9a9a9a]" />
+						<ChevronRightIcon className={clsx(ICON, GREY)} />
 						<pre
 							className={clsx(
 								MONO,
@@ -106,8 +58,8 @@ export function SafariConsole({
 											RULE,
 										)}
 									>
-										<ErrorIcon />
-										<Triangle />
+										<ErrorIcon className={ICON} />
+										<TriangleIcon className={clsx(ICON, GREY)} />
 										<span>{row.children}</span>
 									</div>
 								);
@@ -117,7 +69,7 @@ export function SafariConsole({
 										key={i}
 										className={clsx('flex items-start gap-2 border-b px-3 py-1.5', RULE)}
 									>
-										<LogIcon />
+										<LinesIcon className={clsx(ICON, GREY)} />
 										<span>{row.children}</span>
 									</div>
 								);
@@ -127,8 +79,8 @@ export function SafariConsole({
 										key={i}
 										className={clsx('flex items-start gap-2 border-b px-3 py-1.5', RULE)}
 									>
-										<Chevron dir="left" className="text-[#9a9a9a] dark:text-[#7a7a7a]" />
-										<Triangle />
+										<ChevronLeftIcon className={clsx(ICON, GREY)} />
+										<TriangleIcon className={clsx(ICON, GREY)} />
 										<span>{row.children}</span>
 									</div>
 								);
@@ -136,7 +88,7 @@ export function SafariConsole({
 					})}
 
 					<div className="flex h-8 items-center gap-2 px-3">
-						<Chevron dir="right" className="mt-0 text-[#2a7fff] dark:text-[#5aa2ff]" />
+						<ChevronRightIcon className="size-3 text-[#2a7fff] dark:text-[#5aa2ff]" />
 						<span className="-ml-1 inline-block h-[14px] w-px bg-[#1d1d1f] dark:bg-[#e6e6e6]" />
 					</div>
 				</div>

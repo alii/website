@@ -1,6 +1,8 @@
+import clsx from 'clsx';
 import {stripIndent} from 'common-tags';
 import {Note} from '../../../components/note';
 import {Highlighter, Shell} from '../../../components/syntax-highligher';
+import {row, rowLabel} from '../../../ui';
 import {Post} from '../../Post';
 
 export class AmbientDeclarations extends Post {
@@ -528,19 +530,32 @@ export class AmbientDeclarations extends Post {
 					</li>
 				</ul>
 				<h2>Resources</h2>
-				<ul>
+				<ul className="[&>li]:my-0!">
 					<li>
-						<a href="https://github.com/oven-sh/bun/tree/main/packages/bun-types">
-							Bun's TypeScript types
+						<a
+							href="https://github.com/oven-sh/bun/tree/main/packages/bun-types"
+							className={clsx(row, 'py-1')}
+						>
+							<span className={clsx(rowLabel, 'underline')}>Bun's TypeScript types</span>
 						</a>
 					</li>
 					<li>
-						<a href="https://www.typescriptlang.org/docs/handbook/declaration-files/introduction.html">
-							TypeScript Handbook: Declaration Files
+						<a
+							href="https://www.typescriptlang.org/docs/handbook/declaration-files/introduction.html"
+							className={clsx(row, 'py-1')}
+						>
+							<span className={clsx(rowLabel, 'underline')}>
+								TypeScript Handbook: Declaration Files
+							</span>
 						</a>
 					</li>
 					<li>
-						<a href="https://github.com/DefinitelyTyped/DefinitelyTyped">DefinitelyTyped</a>
+						<a
+							href="https://github.com/DefinitelyTyped/DefinitelyTyped"
+							className={clsx(row, 'py-1')}
+						>
+							<span className={clsx(rowLabel, 'underline')}>DefinitelyTyped</span>
+						</a>
 					</li>
 				</ul>
 

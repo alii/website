@@ -10,7 +10,8 @@ function seeded(seed: number) {
 /**
  * Draws the muck on the glass. Each kind gets its own colour channel so the
  * shader can light them differently: red is dust, green is scratches, blue is
- * smudges. The seed is fixed, so it's the same dirty screen on every visit.
+ * smudges. The seed and the
+ * area are fixed, so it's the same dirt in the same place, whatever the window does.
  */
 export function drawDirt(width: number, height: number, dpr: number) {
 	const canvas = document.createElement('canvas');
@@ -22,7 +23,9 @@ export function drawDirt(width: number, height: number, dpr: number) {
 
 	const random = seeded(1897); // the year Braun built the first one
 	const between = (a: number, b: number) => a + (b - a) * random();
-	const area = (width * height) / (dpr * dpr);
+	const spanX = 2600 * dpr;
+	const spanY = 1600 * dpr;
+	const area = 2600 * 1600;
 
 	ctx.fillStyle = '#000';
 	ctx.fillRect(0, 0, width, height);
@@ -31,8 +34,8 @@ export function drawDirt(width: number, height: number, dpr: number) {
 
 	// Specks. Most are tiny, a few are not.
 	for (let i = 0; i < area / 3200; i++) {
-		const x = random() * width;
-		const y = random() * height;
+		const x = random() * spanX;
+		const y = random() * spanY;
 		const r = (0.3 + 1.1 * random() ** 5) * dpr;
 		ctx.fillStyle = `rgb(255 0 0 / ${between(0.12, 0.6)})`;
 		ctx.beginPath();
@@ -42,8 +45,8 @@ export function drawDirt(width: number, height: number, dpr: number) {
 
 	// Fibres
 	for (let i = 0; i < area / 110_000; i++) {
-		const x = random() * width;
-		const y = random() * height;
+		const x = random() * spanX;
+		const y = random() * spanY;
 		const bend = () => between(-13, 13) * dpr;
 		ctx.strokeStyle = `rgb(255 0 0 / ${between(0.2, 0.5)})`;
 		ctx.lineWidth = between(0.4, 0.7) * dpr;
@@ -55,8 +58,8 @@ export function drawDirt(width: number, height: number, dpr: number) {
 
 	// Scratches, as short faint strokes that fade out at both ends
 	for (let i = 0; i < area / 100_000; i++) {
-		const x = random() * width;
-		const y = random() * height;
+		const x = random() * spanX;
+		const y = random() * spanY;
 		const angle = between(-0.9, 0.5);
 		const length = (25 + 190 * random() ** 3) * dpr;
 		const x2 = x + Math.cos(angle) * length;
@@ -82,7 +85,7 @@ export function drawDirt(width: number, height: number, dpr: number) {
 	for (let i = 0; i < 9; i++) {
 		const r = between(60, 190) * dpr;
 		ctx.save();
-		ctx.translate(random() * width, random() * height);
+		ctx.translate(random() * spanX, random() * spanY);
 		ctx.rotate(between(-0.7, 0.2));
 		ctx.scale(1, between(0.2, 0.5));
 		const smear = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
