@@ -52,3 +52,17 @@ export function WindowButtons({className}: {readonly className?: string}) {
 		</svg>
 	);
 }
+
+const SPEAKER = 'M1 6 H4 L8 2 V14 L4 10 H1 Z';
+
+export const PlayIcon = icon('M4 2 L13 8 L4 14 Z');
+export const PauseIcon = icon('M4.5 3 V13 M11.5 3 V13');
+export const ReplayIcon = icon('M13.5 8 V13.5 H2.5 V4 H12 M9 1 L12 4 L9 7');
+export const SoundIcon = icon(`${SPEAKER} M11 6.5 V9.5 M14 4 V12`);
+export const MutedIcon = icon(`${SPEAKER} M11 6 L15 10 M15 6 L11 10`);
+export const ExpandIcon = icon(
+	'M1.5 5 V1.5 H5 M11 1.5 H14.5 V5 M14.5 11 V14.5 H11 M5 14.5 H1.5 V11',
+);
+export const ShrinkIcon = icon(
+	'M5 1.5 V5 H1.5 M14.5 5 H11 V1.5 M11 14.5 V11 H14.5 M1.5 11 H5 V14.5',
+);

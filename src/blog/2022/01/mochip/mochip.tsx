@@ -1,5 +1,6 @@
 import {stripIndent} from 'common-tags';
 import {Highlighter} from '../../../../components/syntax-highligher';
+import {Video} from '../../../../components/video';
 import {Post} from '../../../Post';
 import emailFromColin from './email-from-colin.png';
 import gmeet from './gmeet.png';
@@ -140,7 +141,12 @@ export class Mochip extends Post {
 					look like more real/human score. Video was recorded on my Snapchat in November 2019.
 				</p>
 
-				<video controls src="/videos/mochip-educake.mp4" />
+				<Video
+					src="/videos/mochip-educake.mp4"
+					label="Video of the Educake script answering an assignment"
+					width={464}
+					height={960}
+				/>
 
 				<h2>Hegarty 2</h2>
 				<p>

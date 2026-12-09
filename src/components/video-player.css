@@ -1,0 +1,199 @@
+.video-player {
+	--dim: #78716c;
+	--bright: #1c1917;
+	--rule: #d6d3d1;
+	--tall: min(75vh, 640px);
+
+	container-type: inline-size;
+	/* As wide as the page, unless that would make it too tall */
+	width: min(100%, var(--tall) * var(--ratio));
+	margin: 2em auto;
+	border: 1px solid var(--rule);
+	color: var(--dim);
+}
+
+@media (prefers-color-scheme: dark) {
+	.video-player {
+		--dim: #a8a29e;
+		--bright: #fafaf9;
+		--rule: #44403c;
+	}
+}
+
+.crt-on .video-player {
+	--dim: var(--muted);
+	--bright: var(--ink);
+	--rule: var(--line);
+}
+
+.video-picture {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	cursor: pointer;
+}
+
+.video-picture video {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: var(--ratio);
+}
+
+.video-start {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	display: grid;
+	place-items: center;
+	width: 64px;
+	height: 64px;
+	color: #fff;
+	background: rgb(0 0 0 / 75%);
+	border: 1px solid #fff;
+	font-size: 28px;
+}
+
+.video-picture:hover .video-start {
+	color: #000;
+	background: #fff;
+}
+
+/* These sit edge to edge, so there's always something under the mouse */
+.video-controls {
+	display: flex;
+	align-items: stretch;
+	height: 44px;
+	border-top: 1px solid var(--rule);
+}
+
+.video-controls button {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 44px;
+	font-size: 16px;
+	cursor: pointer;
+}
+
+.video-controls :is(button, input):is(:hover, :focus-visible) {
+	color: var(--bright);
+}
+
+.video-controls :is(button, input):focus-visible {
+	outline: 1.5px solid currentColor;
+	outline-offset: -6px !important;
+}
+
+.video-time {
+	align-self: center;
+	padding: 0 4px 0 12px;
+	font-size: 16px;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+/* The whole height can be dragged, but only a thin line shows */
+.video-controls input {
+	appearance: none;
+	min-width: 0;
+	height: 100%;
+	margin: 0;
+	background: transparent;
+	cursor: pointer;
+	--track: linear-gradient(
+		to right,
+		currentColor calc(var(--fill, 0) * 100%),
+		var(--rule) calc(var(--fill, 0) * 100%)
+	);
+}
+
+.video-seek {
+	flex: 1;
+}
+
+.video-volume {
+	flex: none;
+	width: 72px;
+}
+
+/* With no room for one row, the seek bar goes on top */
+@container (max-width: 440px) {
+	.video-controls {
+		flex-wrap: wrap;
+		height: auto;
+	}
+
+	.video-controls button {
+		height: 44px;
+	}
+
+	.video-controls .video-seek {
+		flex: 0 0 100%;
+		order: -1;
+		height: 32px;
+		padding: 0 14px;
+	}
+
+	.video-time {
+		flex: 1;
+		padding-left: 4px;
+	}
+
+	.video-volume {
+		display: none;
+	}
+}
+
+.video-controls input::-webkit-slider-runnable-track {
+	height: 2px;
+	background: var(--track);
+}
+
+.video-controls input::-moz-range-track {
+	height: 2px;
+	background: var(--track);
+}
+
+.video-controls input::-webkit-slider-thumb {
+	appearance: none;
+	width: 6px;
+	height: 14px;
+	margin-top: -6px;
+	background: currentColor;
+}
+
+.video-controls input::-moz-range-thumb {
+	width: 6px;
+	height: 14px;
+	border: 0;
+	border-radius: 0;
+	background: currentColor;
+}
+
+.video-full {
+	position: fixed;
+	inset: 0;
+	width: auto;
+	z-index: 50;
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	border: 0;
+	background: Canvas;
+}
+
+.crt-on #__next .video-full {
+	background: var(--paper) !important;
+}
+
+.video-full .video-picture {
+	flex: 1;
+	min-height: 0;
+}
+
+.video-full video {
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}

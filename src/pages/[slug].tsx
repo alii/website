@@ -2,14 +2,16 @@ import clsx from 'clsx';
 import type {GetStaticPaths, GetStaticProps} from 'next';
 import Head from 'next/head';
 import Link from 'next/link';
+import {useEffect, useRef} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import type {Post} from '../blog/Post';
 import {posts} from '../blog/posts';
 import {Layout} from '../components/layout';
 import {Note} from '../components/note';
+import {startVideos} from '../components/start-videos';
 import {muted, pageTitle} from '../ui';
 
-// Posts don't do anything in the browser, so it only gets their HTML. That keeps every
+// Apart from videos, posts don't do anything in the browser, so it only gets their HTML. That keeps every
 // post's source, and the code that colours in code, out of the JavaScript bundle.
 interface Props {
 	readonly post: Pick<Post, 'name' | 'slug' | 'hidden' | 'excerpt' | 'keywords'>;
@@ -24,6 +26,10 @@ function fmtDate(date: Date) {
 }
 
 export default function PostPage({post, date, html}: Props) {
+	const body = useRef<HTMLDivElement>(null);
+
+	useEffect(() => startVideos(body.current!), [html]);
+
 	return (
 		<Layout>
 			<Head>
@@ -54,6 +60,7 @@ export default function PostPage({post, date, html}: Props) {
 				</header>
 
 				<div
+					ref={body}
 					className={clsx(
 						// serif body for long-form reading; the rest of the site stays sans.
 						// tracking resets to normal: the body's tightened letter-spacing is
