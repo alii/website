@@ -94,3 +94,29 @@
 		background-color: var(--shiki-dark-bg) !important;
 	}
 }
+
+/* The cathode ray tube (src/crt). `crt-on` is only set once it's running. */
+.crt-on,
+.crt-on body {
+	overflow: hidden;
+	background: #050505;
+}
+
+.crt {
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	height: 100dvh;
+}
+
+.crt-screen {
+	width: 100vw;
+	height: 100dvh;
+	@apply bg-[#faf8f4] dark:bg-[#151210];
+}
+
+.crt-screen > #__next {
+	height: 100%;
+	overflow-y: auto;
+	outline: none;
+}
