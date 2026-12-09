@@ -14,5 +14,10 @@ export const boxHd =
 export const muted = 'text-stone-400 dark:text-stone-500';
 
 // post listing: a plain list
-export const listing = 'm-0 list-none p-0';
-export const thing = 'mb-2.5 last:mb-0';
+export const listing = '-my-[5px] list-none p-0';
+
+// A link in a list. Give it padding instead of a gap to the next one, so the mouse is always
+// on one of them. Only the `rowLabel` inside it changes on hover or focus.
+export const row = 'group block no-underline! outline-none!';
+export const rowLabel =
+	'decoration-inherit [text-decoration-thickness:inherit] outline-offset-4 outline-current group-focus-visible:outline-[1.5px]';

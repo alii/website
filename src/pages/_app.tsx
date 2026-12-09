@@ -1,13 +1,17 @@
 import '../globals.css';
+import '../crt/crt.css';
 
 import {GoogleAnalytics} from '@next/third-parties/google';
 import type {AppProps} from 'next/app';
 import Head from 'next/head';
-import {Toaster} from 'react-hot-toast';
+import {useEffect} from 'react';
+import {startCrt} from '../crt/crt';
 
 const tag = process.env.NEXT_PUBLIC_GTM_ID;
 
 export default function App({Component, pageProps}: AppProps) {
+	useEffect(() => startCrt(), []);
+
 	return (
 		<>
 			<Head>
@@ -17,8 +21,6 @@ export default function App({Component, pageProps}: AppProps) {
 			</Head>
 
 			<Component {...pageProps} />
-
-			<Toaster />
 
 			{tag && <GoogleAnalytics gaId={tag} />}
 		</>

@@ -1,0 +1,259 @@
+/* The cathode ray tube. Everything here only applies while it's running. */
+
+@font-face {
+	font-family: 'Beam';
+	src: url('/fonts/beam-400.woff2?v=14') format('woff2');
+	font-weight: 200 500;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Beam';
+	src: url('/fonts/beam-700.woff2?v=14') format('woff2');
+	font-weight: 600 800;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Beam Mono';
+	src: url('/fonts/beam-mono.woff2?v=14') format('woff2');
+	font-weight: 200 800;
+	font-display: swap;
+}
+
+.crt-wait,
+.crt-on {
+	--paper: #f1ede4;
+	--ink: #0c0a09;
+	--text: #171412;
+	--muted: #57504a;
+	--line: #8a837b;
+	--hot: #8a2c0d;
+}
+
+@media (prefers-color-scheme: dark) {
+	.crt-wait,
+	.crt-on {
+		--paper: #0e0b09;
+		--ink: #fff;
+		--text: #d6d3d1;
+		--muted: #a8a29e;
+		--line: #57534e;
+		--hot: #fdba74;
+	}
+}
+
+/* Until the CRT is ready, show a screen that's switched off. If something goes
+ * wrong and it never is, give up and show the page. */
+.crt-wait,
+.crt-wait body {
+	background: var(--paper);
+}
+
+.crt-wait #__next {
+	opacity: 0;
+	animation: crt-give-up 0s 4s forwards;
+}
+
+@keyframes crt-give-up {
+	to {
+		opacity: 1;
+	}
+}
+
+.crt-on,
+.crt-on body {
+	overflow: hidden;
+	background: var(--paper);
+}
+
+.crt {
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	height: 100dvh;
+}
+
+.crt-screen {
+	width: 100vw;
+	height: 100dvh;
+	background: var(--paper);
+}
+
+.crt-on #__next {
+	height: 100%;
+	overflow-y: auto;
+	/* room on both sides, so the scrollbar doesn't push the page off centre */
+	scrollbar-gutter: stable both-edges;
+	outline: none;
+}
+
+/* This starts early, so the normal fonts are never downloaded */
+:is(.crt-wait, .crt-on) #__next {
+	font-family: 'Beam', sans-serif;
+	letter-spacing: 0;
+}
+
+:is(.crt-wait, .crt-on) #__next * {
+	font-family: inherit;
+	letter-spacing: 0;
+}
+
+/* Nothing on this screen has round corners */
+.crt-on #__next * {
+	border-radius: 0 !important;
+}
+
+.crt-on #__next svg rect {
+	rx: 0;
+	ry: 0;
+}
+
+:is(.crt-wait, .crt-on) #__next :is(pre, code, kbd, samp, svg) {
+	font-family: 'Beam Mono', monospace;
+}
+
+/* Thin lines need a bit more size and contrast than the normal fonts do */
+.crt-on
+	#__next
+	:is([class*='text-[11px]'], [class*='text-[12px]'], [class*='text-[13px]'], [class*='text-xs']) {
+	font-size: 16px;
+}
+
+.crt-on #__next {
+	color: var(--text);
+}
+
+.crt-on #__next :is([class*='text-stone-500'], [class*='text-stone-400']) {
+	color: var(--muted);
+}
+
+.crt-on #__next :is(h1, h2, h3, h4, strong, th) {
+	color: var(--ink);
+}
+
+/* Boxes are outlines */
+.crt-on #__next :is(div, p, pre, code, table, tr, th, td) {
+	background-color: transparent !important;
+}
+
+.crt-on #__next :is([class*='border'], pre) {
+	border-color: var(--line);
+}
+
+.crt-on #__next [class*='ring-1'] {
+	box-shadow: 0 0 0 1px var(--line);
+}
+
+.crt-on #__next :not(pre) > code {
+	color: var(--ink);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+.crt-on #__next svg :is(rect, [class*='dark:fill-[#1c1917]']) {
+	fill: var(--paper);
+}
+
+.crt-on #__next a {
+	color: var(--hot);
+	text-decoration-color: color-mix(in srgb, var(--hot) 45%, transparent);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 4px;
+}
+
+.crt-on #__next footer a[class*='text-stone-400'] {
+	color: var(--muted);
+}
+
+.crt-on #__next a:hover {
+	color: var(--ink);
+	text-decoration-color: var(--ink);
+	text-decoration-thickness: 2px;
+}
+
+.crt-on #__next :is(a, button, summary, video, input, textarea, select, [tabindex]):focus-visible {
+	outline: 1.5px solid var(--hot);
+	outline-offset: 4px;
+	box-shadow: none;
+}
+
+.crt-on ::selection {
+	color: var(--ink);
+	background: rgb(234 88 12 / 26%);
+}
+
+.crt-on #__next pre {
+	font-size: 16px;
+}
+
+/* A hard blink instead of a smooth pulse. It suits the screen, and it means two
+ * repaints a second instead of one every frame. */
+.crt-on #__next .animate-pulse {
+	animation: crt-blink 1.1s steps(1) infinite;
+}
+
+@keyframes crt-blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+/* Scrollbars are a thin dim line that lights up when you reach for it. The clear
+ * border makes them easier to grab than they look. */
+.crt-on #__next::-webkit-scrollbar,
+.crt-on #__next *::-webkit-scrollbar {
+	width: 12px;
+	height: 12px;
+}
+
+.crt-on #__next::-webkit-scrollbar-track,
+.crt-on #__next *::-webkit-scrollbar-track,
+.crt-on #__next::-webkit-scrollbar-corner,
+.crt-on #__next *::-webkit-scrollbar-corner {
+	background: transparent;
+}
+
+.crt-on #__next::-webkit-scrollbar-thumb,
+.crt-on #__next *::-webkit-scrollbar-thumb {
+	background: var(--line) content-box;
+	border: 5px solid transparent;
+}
+
+.crt-on #__next::-webkit-scrollbar-thumb:hover,
+.crt-on #__next *::-webkit-scrollbar-thumb:hover {
+	background-color: var(--hot);
+}
+
+.crt-on #__next::-webkit-scrollbar-thumb:active,
+.crt-on #__next *::-webkit-scrollbar-thumb:active {
+	background-color: var(--ink);
+}
+
+/* Line it up with the code */
+.crt-on #__next pre::-webkit-scrollbar-track {
+	margin-inline: 11px;
+}
+
+/* Hard edges: every pixel of a letter or line is either on or off */
+.crt-on #__next,
+.crt-on #__next * {
+	-webkit-font-smoothing: none;
+	text-rendering: optimizeSpeed;
+	shape-rendering: crispEdges;
+}
+
+/* Thin lines need darker colours on a light page */
+@media (prefers-color-scheme: light) {
+	.crt-on #__next .shiki span {
+		-webkit-text-fill-color: color-mix(in srgb, currentColor 62%, black);
+	}
+}
+
+.crt-on #__next svg text {
+	font-size: 13px;
+}
+
+/* The font is drawn to fit the pixels at 16px */
+.crt-on #__next :is(.prose, pre, pre *, :not(pre) > code, [class*='text-[15px]']) {
+	font-size: 16px;
+}

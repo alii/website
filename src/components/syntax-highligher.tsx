@@ -1,8 +1,5 @@
 import clsx from 'clsx';
 import type {PropsWithChildren, ReactNode} from 'react';
-import {RiJavascriptFill} from 'react-icons/ri';
-import {SiGleam} from 'react-icons/si';
-import {TbBrandCss3, TbBrandHtml5, TbBrandTypescript} from 'react-icons/tb';
 
 // Fine-grained, synchronous Shiki. We preload only the languages/themes we use
 // and use the pure-JS regex engine (no oniguruma WASM), so codeToHtml is sync
@@ -20,6 +17,7 @@ import markdown from 'shiki/langs/markdown.mjs';
 import rust from 'shiki/langs/rust.mjs';
 import typescript from 'shiki/langs/typescript.mjs';
 import {paperDark, paperLight} from './shiki-themes';
+import {CssIcon, GleamIcon, HtmlIcon, JavaScriptIcon, TypeScriptIcon} from './icons';
 
 const highlighter = ((
 	globalThis as typeof globalThis & {__shikiHighlighter?: HighlighterCore}
@@ -69,16 +67,16 @@ function Filename({filename}: {readonly filename: string}) {
 	const icon = (() => {
 		switch (true) {
 			case filename.endsWith('.ts'):
-				return <TbBrandTypescript className="inline" />;
+				return <TypeScriptIcon className="inline size-[1.2em] align-[-0.2em]" />;
 			case filename.endsWith('.js'):
 			case filename.endsWith('.mjs'):
-				return <RiJavascriptFill className="inline" />;
+				return <JavaScriptIcon className="inline size-[1.2em] align-[-0.2em]" />;
 			case filename.endsWith('.html'):
-				return <TbBrandHtml5 className="inline" />;
+				return <HtmlIcon className="inline size-[1.2em] align-[-0.2em]" />;
 			case filename.endsWith('.css'):
-				return <TbBrandCss3 className="inline" />;
+				return <CssIcon className="inline size-[1.2em] align-[-0.2em]" />;
 			case filename.endsWith('.gleam'):
-				return <SiGleam className="inline" />;
+				return <GleamIcon className="inline size-[1.2em] align-[-0.2em]" />;
 			default:
 				return null;
 		}

@@ -4,7 +4,7 @@ import {get, useLanyard, type Types} from 'use-lanyard';
 import {posts, sortPosts} from '../blog/posts';
 import {Glyph} from '../components/glyph';
 import {Layout} from '../components/layout';
-import {PostListing} from '../components/post-listing';
+import {PostListing, type ListedPost} from '../components/post-listing';
 import {env} from '../server/env';
 import {boxHd, muted} from '../ui';
 import {backupDiscordId, discordId} from '../utils/constants';
@@ -13,6 +13,7 @@ export interface Props {
 	lanyard: Types.Presence | null;
 	backupLanyard: Types.Presence | null;
 	location: string;
+	posts: ListedPost[];
 }
 
 export const getStaticProps: GetStaticProps<Props> = async () => {
@@ -23,6 +24,9 @@ export const getStaticProps: GetStaticProps<Props> = async () => {
 	return {
 		revalidate: 10,
 		props: {
+			posts: sortPosts(posts)
+				.filter(post => !post.hidden)
+				.map(({slug, name, date}) => ({slug, name, date: date.toISOString()})),
 			location,
 			lanyard,
 			backupLanyard,
@@ -43,8 +47,6 @@ export default function Home(props: Props) {
 
 	const spotify = lanyard?.spotify ?? backupLanyard?.spotify ?? null;
 	const location = lanyard?.kv.location ?? props.location;
-
-	const visible = sortPosts(posts).filter(post => !post.hidden);
 
 	return (
 		<Layout>
@@ -99,7 +101,7 @@ export default function Home(props: Props) {
 
 			<section className="mt-16 text-pretty">
 				<h2 className={boxHd}>writing</h2>
-				<PostListing posts={visible} />
+				<PostListing posts={props.posts} />
 			</section>
 		</Layout>
 	);

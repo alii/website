@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import type {ReactNode} from 'react';
+import {WindowButtons} from './icons';
 import lightsDark from './traffic-lights-dark.png';
 import lightsLight from './traffic-lights-light.png';
 
@@ -19,12 +20,14 @@ export function TrafficLights() {
 				src={lightsLight.src}
 				alt=""
 				draggable={false}
+				loading="lazy"
 				className="h-4 w-auto shrink-0 select-none dark:hidden"
 			/>
 			<img
 				src={lightsDark.src}
 				alt=""
 				draggable={false}
+				loading="lazy"
 				className="hidden h-4 w-auto shrink-0 select-none dark:block"
 			/>
 		</>
@@ -58,7 +61,10 @@ export function MacWindow({
 					RULE,
 				)}
 			>
-				<TrafficLights />
+				<span className="contents in-[[data-crt]]:hidden">
+					<TrafficLights />
+				</span>
+				<WindowButtons className="hidden h-3 shrink-0 in-[[data-crt]]:block" />
 				<span className="text-[12px] font-semibold text-[#3a3a3a] dark:text-[#e0e0e0]">
 					{title}
 				</span>
