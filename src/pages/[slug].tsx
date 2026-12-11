@@ -10,7 +10,6 @@ import {Layout} from '../components/layout';
 import {Note} from '../components/note';
 import {startVideos} from '../components/start-videos';
 import {justify} from '../justify';
-import {justifyCss} from '../justify-css';
 import {muted, pageTitle} from '../ui';
 
 // Apart from videos, posts don't do anything in the browser, so it only gets their HTML. That keeps every
@@ -53,8 +52,6 @@ export default function PostPage({post, date, html}: Props) {
 					<p>This post is not listed on the homepage. Please don&apos;t share the link.</p>
 				</Note>
 			)}
-
-			<style dangerouslySetInnerHTML={{__html: justifyCss}} />
 
 			<article>
 				<header className="mb-12">
