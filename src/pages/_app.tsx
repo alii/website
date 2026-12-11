@@ -1,5 +1,6 @@
 import '../globals.css';
 import '../crt/crt.css';
+import '../justify.css';
 import '../components/video-player.css';
 
 import {GoogleAnalytics} from '@next/third-parties/google';

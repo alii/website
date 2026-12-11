@@ -1,0 +1,66 @@
+/* Justified posts. justify.ts marks where the lines end, and this makes the browser break there.
+ *
+ * `.unbroken` is text with no line ends in it. `.end-lora` and `.end-beam` are line ends for the
+ * normal font and the CRT's font, which fit different words on a line.
+ *
+ * On a screen too narrow for the whole column, or if the text has been made bigger, none of this
+ * applies and the text wraps like it usually would. That's why the widths are in ems. */
+
+.prose:has(> .justified) {
+	container: post / inline-size;
+}
+
+.justified :is(wbr, .end-hyphen) {
+	display: none;
+}
+
+.justified .end-hyphen::after {
+	/* the part after the slash is what gets read aloud */
+	content: '-' / '';
+}
+
+/* 618px at 17px */
+@container post (min-width: 36.35em) {
+	html:not(.crt-wait, .crt-on) .justified {
+		text-align: justify;
+		text-wrap: wrap;
+		word-spacing: -0.025em;
+
+		:is(.unbroken, .end-beam) {
+			white-space: nowrap;
+		}
+
+		.end-lora {
+			display: inline;
+			margin-left: calc(var(--hang-lora, 0em) * -1);
+			white-space: normal;
+		}
+
+		.end-lora.end-hyphen {
+			margin: 0 calc(var(--hang-lora, 0em) * -1) 0 0;
+		}
+	}
+}
+
+/* 618px at 16px */
+@container post (min-width: 38.62em) {
+	.crt-on .justified {
+		text-align: justify;
+		text-wrap: wrap;
+		word-spacing: -0.025em;
+
+		:is(.unbroken, .end-lora) {
+			white-space: nowrap;
+		}
+
+		.end-beam {
+			display: inline;
+			margin-left: calc(var(--hang-beam, 0em) * -1);
+			white-space: normal;
+		}
+
+		.end-beam.end-hyphen {
+			margin: 0 calc(var(--hang-beam, 0em) * -1) 0 0;
+		}
+	}
+}
