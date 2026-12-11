@@ -1,54 +1,51 @@
 import {GlobalFonts, createCanvas} from '@napi-rs/canvas';
-import {addHyphenation, addOpticalMargins, breakLines, prepare, type Run} from 'fast-justify';
+import {
+	addHyphenation,
+	addOpticalMargins,
+	breakLines,
+	getLineText,
+	prepare,
+	type Run,
+} from 'fast-justify';
 import {createHyphenator} from 'fast-justify/english';
 import path from 'node:path';
+import {layouts, LETTER_STEP, SQUEEZE, textSize, TIGHTEN, type Font} from './justify-css';
 
 // Justifies posts on the server, so the browser doesn't need any JavaScript for it.
 //
-// fast-justify picks where each line should end, and we mark those places in the HTML. justify.css
-// makes the browser break there, and `text-align: justify` fills in the spaces. Because the browser does
-// the last bit, it doesn't matter if we measure a word slightly wrong.
+// fast-justify picks where each line should end, and we mark those places in the HTML. CSS makes the browser
+// break there, and `text-align: justify` fills in the spaces. Because the browser does the last bit, it
+// doesn't matter if we measure a word slightly wrong.
 //
-// The CRT has its own font, so each paragraph is broken up twice, and the CSS picks which one to use.
+// We don't know how big the screen will be, so there are a few different layouts. Each place where a line can
+// end says which layouts it's for, and the CSS picks one.
 
-/** How wide a post is on a big screen: `wrap` in ui.ts, minus its padding. It's in justify.css too. */
-const COLUMN = 618;
-
-/** The browser can stretch spaces but not squash them, so justify.css makes them all this much smaller. */
-const TIGHTEN = 0.05;
-
-interface Theme {
-	readonly name: string;
-	readonly size: number;
+interface Typeface {
 	readonly codeSize: number;
-	readonly font: (weight: number) => string;
+	readonly text: (weight: number) => string;
 	readonly code: string;
 }
 
-const themes: readonly Theme[] = [
-	{
-		name: 'lora',
-		size: 17,
-		codeSize: 17 * 0.875,
-		font: weight => `${weight} 100px "Justify Lora"`,
+const typefaces: Record<Font, Typeface> = {
+	lora: {
+		codeSize: textSize.lora * 0.875,
+		text: weight => `${weight} 100px "Justify Lora"`,
 		code: '100px "Justify Iosevka"',
 	},
-	{
-		name: 'beam',
-		size: 16,
-		codeSize: 16,
-		font: weight => `100px "Justify Beam ${weight < 600 ? 400 : 700}"`,
+	beam: {
+		codeSize: textSize.beam,
+		text: weight => `100px "Justify Beam ${weight < 600 ? 400 : 700}"`,
 		code: '100px "Justify Beam Mono"',
 	},
-];
+};
 
 const CODE_PADDING = 4;
 
 /** The most extra space to put between words, compared to how wide a space usually is */
-const MAX_GAP = 3;
+const MAX_GAP = 2;
 
 /** If a line needs more than that to reach the edge, it uses this much instead and stops early */
-const SHORT_LINE_GAP = 0.6;
+const SHORT_LINE_GAP = 0.4;
 
 /** The furthest that punctuation can stick out past the edge, in ems */
 const MAX_HANG = 0.3;
@@ -67,16 +64,18 @@ const canvas = createCanvas(1, 1).getContext('2d');
 
 type Style = 'code' | number;
 
-function measureWith(theme: Theme) {
+function measureWith(font: Font) {
+	const typeface = typefaces[font];
+
 	return (text: string, style: Style = 400) => {
-		canvas.font = style === 'code' ? theme.code : theme.font(style);
+		canvas.font = style === 'code' ? typeface.code : typeface.text(style);
 		const width = canvas.measureText(text).width / 100;
-		if (style === 'code') return width * theme.codeSize + (text === ' ' ? 0 : CODE_PADDING * 2);
-		return width * theme.size - (text === ' ' ? TIGHTEN * theme.size : 0);
+		if (style === 'code') return width * typeface.codeSize + (text === ' ' ? 0 : CODE_PADDING * 2);
+		return (width - (text === ' ' ? TIGHTEN : 0)) * textSize[font];
 	};
 }
 
-const hyphenateWord = createHyphenator({minWordLength: 7, minLeft: 3, minRight: 3});
+const hyphenateWord = createHyphenator({minWordLength: 6, minLeft: 2, minRight: 3});
 
 /** Leaves names in one piece */
 const hyphenate = (word: string) => (/\p{Lu}/u.test(word) ? [word] : hyphenateWord(word));
@@ -123,14 +122,33 @@ const encode = (text: string) =>
 const tokenize = (html: string) => html.match(/<[^>]+>|[^<]+/g) ?? [];
 const tagName = (token: string) => /^<\/?([a-z0-9]+)/i.exec(token)?.[1] ?? '';
 
-interface Break {
-	readonly hyphen: boolean;
-	/** How far the line sticks out past the edge, in ems, for each theme that breaks here */
-	readonly hang: Map<string, number>;
+/** Somewhere a line can end */
+class LineEnd {
+	#layouts = '';
+	readonly #variables = new Map<string, number>();
+
+	public constructor(private readonly hyphen: boolean) {}
+
+	public add(id: string, font: Font, hang: number, short: number) {
+		const size = textSize[font];
+		this.#layouts += id;
+		if (hang > 0) this.#variables.set(`--${font}`, hang / size);
+		if (short > 0) this.#variables.set(`--${id}`, short / size);
+	}
+
+	public html(isSpace: boolean) {
+		const variables = [...this.#variables].map(([name, ems]) => `${name}:${ems.toFixed(2)}em`);
+		const style = variables.length > 0 ? ` style="${variables.join(';')}"` : '';
+		const attributes = `data-end="${this.#layouts}"${style}`;
+
+		if (isSpace) return `<span ${attributes}> </span>`;
+		return `<span class="inside-word${this.hyphen ? ' hyphen' : ''}" ${attributes}><wbr/></span>`;
+	}
 }
 
-function layOut(runs: readonly Run<Style>[], theme: Theme) {
-	const measure = measureWith(theme);
+/** Measures a paragraph, so it can be laid out at any width */
+function measureParagraph(runs: readonly Run<Style>[], font: Font) {
+	const measure = measureWith(font);
 
 	const code: {start: number; end: number}[] = [];
 	let offset = 0;
@@ -162,66 +180,103 @@ function layOut(runs: readonly Run<Style>[], theme: Theme) {
 	codeInWord.forEach((span, i) => {
 		const word = prepared.words[i]!;
 		const endsInCode = span && span.end >= prepared.starts![i]! + word.length;
-		const max = endsInCode ? 0 : MAX_HANG * theme.size;
+		const max = endsInCode ? 0 : MAX_HANG * textSize[font];
 		prepared.endHangs[i] = Math.min(prepared.endHangs[i]!, max);
 	});
 
-	const {lines, demerits} = breakLines(prepared, COLUMN, {
-		shrink: 0,
-		letterSpacing: 0,
-		hangQuotes: 0,
-		hangPunctuation: 0.8,
-		lastLineFill: 0,
-	});
+	const size = textSize[font];
+	const letterSpacing = font === 'lora' ? LETTER_STEP * 3 * size : 0;
 
-	const maxGap = MAX_GAP * prepared.space;
-	const shortLineGap = SHORT_LINE_GAP * prepared.space;
+	return (width: number) => {
+		const {lines, demerits} = breakLines(prepared, width, {
+			shrink: (SQUEEZE * size) / prepared.space,
+			letterSpacing,
+			hangQuotes: 0,
+			hangPunctuation: 0.8,
+			// This would avoid very short last lines, but by leaving big gaps in the others
+			lastLineFill: 0,
+		});
 
-	return {
-		demerits,
-		hasBigGaps: lines.some(line => line.wordSpacing > maxGap),
-		ends: lines.slice(0, -1).map(line => {
-			// If a line would need big gaps to reach the edge, it stops short of it instead
-			const spare = line.width + line.endHang - line.naturalWidth;
-			const short = line.wordSpacing > maxGap ? spare * (1 - shortLineGap / line.wordSpacing) : 0;
+		return {
+			demerits,
+			hasBigGaps: lines.some(line => line.wordSpacing > MAX_GAP * prepared.space),
+			overflows: lines.some(line => line.residual < -1),
+			lines: lines.map(line => {
+				const last = line.end - 1;
+				const isShort = line.wordSpacing > MAX_GAP * prepared.space;
+				const spaces = getLineText(prepared, line).match(/[ \u00a0]/g)?.length ?? 0;
+				const spare = line.width + line.endHang - line.naturalWidth;
 
-			return {
-				position:
-					prepared.starts![line.end - 1]! +
-					(line.endOffset ?? prepared.words[line.end - 1]!.length),
-				hyphen: line.isHyphenated,
-				hang: (line.endHang - short) / theme.size,
-			};
-		}),
+				return {
+					end: prepared.starts![last]! + (line.endOffset ?? prepared.words[last]!.length),
+					isLast: line.isLast,
+					isSqueezed: line.wordSpacing < 0,
+					isHyphenated: line.isHyphenated,
+					hang: line.endHang,
+					// How far from the edge the line stops
+					short: isShort ? spare - spaces * SHORT_LINE_GAP * prepared.space : 0,
+					// Rounded down, because the browser can make up for too little space but not too much
+					letterSteps: isShort ? 0 : Math.floor(line.letterSpacing / (LETTER_STEP * size) + 0.01),
+				};
+			}),
+		};
 	};
 }
 
-/** Where the lines end, as positions in the paragraph's text */
-function findBreaks(runs: readonly Run<Style>[]): Map<number, Break> {
-	const breaks = new Map<number, Break>();
+interface Plan {
+	/** Where lines can end, by position in the text */
+	readonly ends: Map<number, LineEnd>;
+	/** How to space out the text up to each position, for each layout */
+	readonly fits: {readonly end: number; readonly fit: string}[][];
+}
+
+/** Lays out a paragraph. Null if it won't fit. */
+function planParagraph(runs: readonly Run<Style>[]): Plan | null {
+	const ends = new Map<number, LineEnd>();
 
 	// Code is easier to read in one piece
 	const withWholeCode = runs.map(run =>
 		run.style === 'code' ? {...run, text: run.text.replaceAll(' ', '\u00a0')} : run,
 	);
 
-	for (const theme of themes) {
-		let layout = layOut(withWholeCode, theme);
+	const whole = {
+		lora: measureParagraph(withWholeCode, 'lora'),
+		beam: measureParagraph(withWholeCode, 'beam'),
+	};
+	const split = {lora: measureParagraph(runs, 'lora'), beam: measureParagraph(runs, 'beam')};
+
+	const fits = [];
+
+	for (const {id, font, ems} of layouts) {
+		const width = ems * textSize[font];
+		let layout = whole[font](width);
 
 		// ...unless moving all of it to the next line leaves big gaps in this one
-		if (layout.hasBigGaps) {
-			const withSplitCode = layOut(runs, theme);
-			if (withSplitCode.demerits < layout.demerits) layout = withSplitCode;
+		if (layout.hasBigGaps || layout.overflows) {
+			const splitLayout = split[font](width);
+			if (splitLayout.demerits < layout.demerits) layout = splitLayout;
 		}
 
-		for (const {position, hyphen, hang} of layout.ends) {
-			const found = breaks.get(position) ?? {hyphen, hang: new Map()};
-			found.hang.set(theme.name, hang);
-			breaks.set(position, found);
+		if (layout.overflows) return null;
+
+		for (const line of layout.lines) {
+			if (line.isLast) continue;
+			const end = ends.get(line.end) ?? new LineEnd(line.isHyphenated);
+			end.add(id, font, line.hang, line.short);
+			ends.set(line.end, end);
 		}
+
+		fits.push(
+			layout.lines.map(({end, isLast, isSqueezed, letterSteps}) => {
+				// The last line doesn't get justified, so its spaces shouldn't be squeezed unless they have to be
+				if (isLast && !isSqueezed) return {end, fit: `${id}-`};
+				if (letterSteps === 0 || font === 'beam') return {end, fit: ''};
+				return {end, fit: `${id}${letterSteps + 3}`};
+			}),
+		);
 	}
 
-	return breaks;
+	return {ends, fits};
 }
 
 function justifyParagraph(html: string): string {
@@ -242,8 +297,11 @@ function justifyParagraph(html: string): string {
 		}
 	}
 
-	const breaks = findBreaks(runs);
-	if (breaks.size === 0) return `<p>${html}</p>`;
+	const plan = planParagraph(runs);
+	if (!plan || plan.ends.size === 0) return `<p>${html}</p>`;
+
+	const fitAt = (position: number) =>
+		plan.fits.map(lines => lines.find(line => position < line.end)?.fit ?? '').join('');
 
 	let offset = 0;
 	let out = '';
@@ -257,31 +315,20 @@ function justifyParagraph(html: string): string {
 		const text = decode(token);
 		let from = 0;
 		const flush = (to: number) => {
-			if (to > from) out += `<span class="unbroken">${encode(text.slice(from, to))}</span>`;
+			if (to <= from) return;
+			const fit = fitAt(offset + from);
+			const piece = encode(text.slice(from, to));
+			out += fit ? `<span data-fit="${fit}">${piece}</span>` : piece;
 			from = to;
 		};
 
 		for (let i = 0; i < text.length; i++) {
-			const found = breaks.get(offset + i);
-			if (!found) continue;
-
+			const end = plan.ends.get(offset + i);
+			if (!end) continue;
 			flush(i);
-			const classes = [...found.hang.keys()].map(theme => `end-${theme}`).join(' ');
-			const hang = [...found.hang]
-				.filter(([, amount]) => amount !== 0)
-				.map(([theme, amount]) => `--hang-${theme}:${amount.toFixed(3)}em`)
-				.join(';');
-			const style = hang && ` style="${hang}"`;
-
-			if (/\s/.test(text[i]!)) {
-				out += `<span class="${classes}"${style}> </span>`;
-				from = i + 1;
-			} else {
-				if (found.hyphen || hang) {
-					out += `<span class="${classes}${found.hyphen ? ' end-hyphen' : ''}"${style}></span>`;
-				}
-				out += `<wbr class="${classes}"/>`;
-			}
+			const isSpace = text[i] === ' ';
+			out += end.html(isSpace);
+			if (isSpace) from++;
 		}
 
 		flush(text.length);
