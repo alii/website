@@ -9,6 +9,8 @@ import {posts} from '../blog/posts';
 import {Layout} from '../components/layout';
 import {Note} from '../components/note';
 import {startVideos} from '../components/start-videos';
+import {justify} from '../justify';
+import {justifyCss} from '../justify-css';
 import {muted, pageTitle} from '../ui';
 
 // Apart from videos, posts don't do anything in the browser, so it only gets their HTML. That keeps every
@@ -52,6 +54,8 @@ export default function PostPage({post, date, html}: Props) {
 				</Note>
 			)}
 
+			<style dangerouslySetInnerHTML={{__html: justifyCss}} />
+
 			<article>
 				<header className="mb-12">
 					<h1 className={`mb-2 leading-tight ${pageTitle}`}>{post.name}</h1>
@@ -67,8 +71,8 @@ export default function PostPage({post, date, html}: Props) {
 						// tuned for Karla and cramps Lora at reading size
 						'prose prose-stone dark:prose-invert max-w-none font-serif text-[17px] tracking-normal text-pretty',
 						// the post body renders its own <h1> title; we already show it in the
-						// header above, so hide the duplicate leading heading
-						'[&>h1:first-child]:hidden',
+						// header above, so hide the duplicate leading heading (and the space under it)
+						'[&>h1:first-child]:hidden [&>h1:first-child+*]:mt-0',
 						'prose-headings:font-serif prose-headings:font-semibold',
 						// inline code: no backticks, a faint pill instead
 						'prose-code:rounded prose-code:bg-stone-900/[0.06] prose-code:px-1 prose-code:py-0.5 prose-code:font-normal prose-code:before:content-none prose-code:after:content-none dark:prose-code:bg-white/10',
@@ -113,7 +117,7 @@ export const getStaticProps: GetStaticProps<Props> = async ({params}) => {
 				keywords: post.keywords,
 			},
 			date: fmtDate(post.date),
-			html: renderToStaticMarkup(post.render()),
+			html: justify(renderToStaticMarkup(post.render())),
 		},
 	};
 };
