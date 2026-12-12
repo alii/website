@@ -98,8 +98,9 @@ pub fn redirect(to: String) -> Response {
   Response(307, [], Redirect(to))
 }
 
-/// Redirect after a POST. A 307 would make the browser POST to the new page too.
-pub fn see_other(to: String) -> Response {
+/// Redirect, and make the browser GET the new page. After a POST, `redirect`
+/// would make it POST there too.
+pub fn redirect_as_get(to: String) -> Response {
   Response(303, [], Redirect(to))
 }
 
