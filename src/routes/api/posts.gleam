@@ -8,6 +8,7 @@ import site/posts.{type Post}
 pub fn handle(request: Request) -> Promise(Response) {
   use <- api.only(request, http.Get)
   posts.all()
+  |> posts.sort
   |> posts.visible
   |> json.array(encode)
   |> api.ok

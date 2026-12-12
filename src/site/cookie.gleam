@@ -3,18 +3,11 @@ import gleam/string
 import site/date
 import site/env
 
-pub type SameSite {
-  Lax
-  Strict
-}
-
 /// A `Set-Cookie` value: HTTP-only, site-wide, secure outside development.
-pub fn set(
-  name: String,
-  value: String,
-  expires expires: Int,
-  same_site same_site: SameSite,
-) -> String {
+///
+/// It's `Lax` because `Strict` cookies aren't sent when another site, like the
+/// one you log in with, sends you back here.
+pub fn set(name: String, value: String, expires expires: Int) -> String {
   [
     name <> "=" <> value,
     "Path=/",
@@ -25,13 +18,7 @@ pub fn set(
         True -> []
         False -> ["Secure"]
       },
-      [
-        "SameSite="
-        <> case same_site {
-          Lax -> "Lax"
-          Strict -> "Strict"
-        },
-      ],
+      ["SameSite=Lax"],
     )
   ]
   |> string.join("; ")

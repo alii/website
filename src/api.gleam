@@ -33,6 +33,13 @@ pub fn header(request: Request, name: String) -> Option(String) {
   js.to_option(header_raw(request, name))
 }
 
+@external(javascript, "./api_ffi.ts", "cookie")
+fn cookie_raw(request: Request, name: String) -> Nullable(String)
+
+pub fn cookie(request: Request, name: String) -> Option(String) {
+  js.to_option(cookie_raw(request, name))
+}
+
 @external(javascript, "./api_ffi.ts", "remoteAddress")
 fn remote_address_raw(request: Request) -> Nullable(String)
 
@@ -89,6 +96,11 @@ pub fn error(status: Int, message: String) -> Response {
 
 pub fn redirect(to: String) -> Response {
   Response(307, [], Redirect(to))
+}
+
+/// Redirect after a POST. A 307 would make the browser POST to the new page too.
+pub fn see_other(to: String) -> Response {
+  Response(303, [], Redirect(to))
 }
 
 pub fn text(status: Int, content_type: String, body: String) -> Response {

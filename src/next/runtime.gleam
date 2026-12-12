@@ -16,11 +16,14 @@ fn set_status(writer: ResponseWriter, status: Int) -> Nil
 @external(javascript, "./runtime_ffi.ts", "setHeader")
 fn set_header(writer: ResponseWriter, name: String, value: String) -> Nil
 
+@external(javascript, "./runtime_ffi.ts", "appendHeader")
+fn append_header(writer: ResponseWriter, name: String, value: String) -> Nil
+
 @external(javascript, "./runtime_ffi.ts", "end")
 fn end(writer: ResponseWriter, body: String) -> Nil
 
 @external(javascript, "./runtime_ffi.ts", "sendRedirect")
-fn send_redirect(writer: ResponseWriter, to: String) -> Nil
+fn send_redirect(writer: ResponseWriter, status: Int, to: String) -> Nil
 
 @external(javascript, "./runtime_ffi.ts", "webResponse")
 fn web_response(
@@ -51,7 +54,7 @@ pub fn api(
 
 fn write(writer: ResponseWriter, response: api.Response) -> Nil {
   let api.Response(status, headers, body) = response
-  list.each(headers, fn(header) { set_header(writer, header.0, header.1) })
+  list.each(headers, fn(header) { append_header(writer, header.0, header.1) })
   case body {
     api.Json(value) -> {
       set_header(writer, "Content-Type", "application/json; charset=utf-8")
@@ -62,7 +65,7 @@ fn write(writer: ResponseWriter, response: api.Response) -> Nil {
       set_status(writer, status)
       end(writer, value)
     }
-    api.Redirect(to) -> send_redirect(writer, to)
+    api.Redirect(to) -> send_redirect(writer, status, to)
     api.Empty -> {
       set_status(writer, status)
       end(writer, "")

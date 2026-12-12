@@ -198,7 +198,7 @@ const redirect: {redirect: Redirect} = {
 };
 
 export const getServerSideProps: GetServerSideProps<Props> = async ({req}) => {
-	const {token} = req.cookies;
+	const {monzo_token: token} = req.cookies;
 
 	if (typeof token !== 'string') {
 		return redirect;

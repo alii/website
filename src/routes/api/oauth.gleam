@@ -3,6 +3,7 @@
 
 import api.{type Request, type Response}
 import codec.{type Codec}
+import gleam/bool
 import gleam/dynamic.{type Dynamic}
 import gleam/dynamic/decode
 import gleam/fetch
@@ -16,40 +17,58 @@ import gleam/uri
 import site/cookie
 import site/date
 import site/env
+import site/login_state
 
 const scope = "identify email"
 
+const state_cookie = "discord_state"
+
+const demo = "/demos/serverless-discord-oauth"
+
 pub fn handle(request: Request) -> Promise(Response) {
-  case api.query(request, "code") {
-    None -> promise.resolve(api.redirect(authorize_url()))
-    Some(code) -> {
+  case api.query(request, "code"), api.query(request, "error") {
+    // They pressed cancel
+    None, Some(_) -> promise.resolve(api.redirect(demo))
+    None, None -> {
+      let state = login_state.new()
+      api.redirect(authorize_url(state))
+      |> login_state.remember(state_cookie, state)
+      |> promise.resolve
+    }
+    Some(code), _ -> {
+      use <- bool.guard(
+        when: !login_state.matches(request, state_cookie),
+        return: promise.resolve(api.redirect("/oauth/error")),
+      )
       use exchanged <- promise.map(exchange(code))
       case exchanged {
         Error(message) -> api.error(500, message)
         Ok(user) ->
-          api.redirect("/demos/serverless-discord-oauth")
+          api.redirect(demo)
           |> api.with_header(
             "Set-Cookie",
             cookie.set(
-              "token",
+              "discord_token",
               sign(codec.encode(user_codec(), user)),
               expires: date.now() + date.day_ms,
-              same_site: cookie.Lax,
             ),
           )
+          |> login_state.forget(state_cookie)
       }
     }
   }
 }
 
 /// Where to send the user to ask for authorization.
-fn authorize_url() -> String {
+fn authorize_url(state: String) -> String {
   "https://discord.com/api/oauth2/authorize?client_id="
   <> env.discord_demo_client_id()
   <> "&redirect_uri="
   <> env.discord_demo_redirect_uri()
   <> "&response_type=code&scope="
   <> scope
+  <> "&state="
+  <> state
 }
 
 pub type User {

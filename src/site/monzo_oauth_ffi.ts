@@ -8,7 +8,7 @@ const app = new MonzoOAuthAPI({
 	redirect_uri: `${env.APP_URL}/api/oauth/monzo/callback`,
 });
 
-export const url = () => app.getOAuthURL().url;
+export const url = (state: string) => app.getOAuthURL(state);
 export const exchange = (code: string) => app.exchangeAuthorizationCode(code);
 export const sessionToken = (client: MonzoAPI) =>
 	createSessionJWT({monzo_user_credentials: client.credentials});
