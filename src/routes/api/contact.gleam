@@ -54,7 +54,7 @@ fn submit(request: Request, submission: Submission) -> Promise(Response) {
           case api.header(request, "content-type") {
             Some("application/json") ->
               api.ok(json.object([#("sent", json.bool(True))]))
-            _ -> api.see_other("/thanks")
+            _ -> api.redirect_as_get("/thanks")
           }
       }
     }
