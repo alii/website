@@ -76,8 +76,7 @@ export default function Home(props: Props) {
 				<p>
 					Before that, I built a cloud platform and an AI research app on early language models.
 					I&apos;ve worked on software with 100M+ monthly downloads and lots of open source.
-					I&apos;m interested in interpreters, language design, and excellent products. It&apos;s
-					nice to meet you.
+					It&apos;s nice to meet you.
 				</p>
 
 				<p className={muted}>
