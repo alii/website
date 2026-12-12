@@ -38,18 +38,21 @@ export default function ServerlessDiscordOAuthDemoPage({user}: Props) {
 	);
 }
 
-export const getServerSideProps: GetServerSideProps<Props> = async ctx => {
-	const {token = null} = ctx.req.cookies;
-
-	if (!token) {
-		return {
-			props: {user: null},
-		};
+function readUser(token: string): APIUser | null {
+	try {
+		return verify(token, env.DISCORD_DEMO_JWT_SECRET) as APIUser;
+	} catch {
+		// It's expired, or we didn't sign it
+		return null;
 	}
+}
+
+export const getServerSideProps: GetServerSideProps<Props> = async ctx => {
+	const {discord_token: token} = ctx.req.cookies;
 
 	return {
 		props: {
-			user: verify(token, env.DISCORD_DEMO_JWT_SECRET) as APIUser,
+			user: token ? readUser(token) : null,
 		},
 	};
 };
