@@ -10,9 +10,14 @@ const footerLinks = [
 	{href: '/feed.xml', label: 'rss'},
 ];
 
-export function Layout({children}: {children: ReactNode}) {
+export function Layout({children, wide}: {children: ReactNode; wide?: boolean}) {
 	return (
-		<div className={clsx(wrap, 'flex min-h-screen flex-col py-20 max-sm:py-10')}>
+		<div
+			className={clsx(
+				wide ? 'mx-auto w-full max-w-[1180px] px-4 pt-10' : [wrap, 'pt-20 max-sm:pt-10'],
+				'flex min-h-screen flex-col pb-20 max-sm:pb-10',
+			)}
+		>
 			<main className="flex-1">{children}</main>
 
 			<footer className="mt-24 -mb-2 flex flex-wrap items-center text-[13px] text-stone-400 dark:text-stone-500">

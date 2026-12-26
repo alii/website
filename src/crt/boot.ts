@@ -1,3 +1,6 @@
+/** Pages where the colours have to be right, so they get the normal site. */
+export const trueColourPages: readonly string[] = ['/fuji'];
+
 /**
  * Goes in <head>, so it runs before anything is on screen. If this browser can do
  * the CRT, it hides the page until the CRT is ready, so you never see the normal
@@ -18,10 +21,12 @@ export const bootScript = `(function () {
 
 	if (crt) {
 		root.dataset.crt = '';
-		root.classList.add('crt-wait');
 	}
 
-	(crt
+	var on = crt && !${JSON.stringify(trueColourPages)}.includes(location.pathname);
+	if (on) root.classList.add('crt-wait');
+
+	(on
 		? ['beam-400.woff2?v=14', 'beam-700.woff2?v=14', 'beam-mono.woff2?v=14']
 		: ['karla-latin.woff2', 'lora-latin.woff2', 'iosevka-latin-400.woff2']
 	).forEach(function (name) {
