@@ -1,6 +1,5 @@
 import clsx from 'clsx';
 import Head from 'next/head';
-import Image from 'next/image';
 import Link from 'next/link';
 import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ExternalLink} from '../components/external-link';
@@ -13,6 +12,7 @@ import {choices, groups, recipes, recognise, type Choice} from '../fuji/recipes'
 import {search} from '../fuji/search';
 import {describe, encode, filmName} from '../fuji/settings';
 import {clicks, sound} from '../fuji/sounds';
+import {Thumbnail} from '../fuji/thumbnail';
 import {SavingToast, type Saving} from '../fuji/toast';
 import toastStyles from '../fuji/toast.module.css';
 import {Viewer} from '../fuji/viewer';
@@ -98,7 +98,7 @@ function LookTile({
 					active ? 'ring-2 ring-amber-400' : 'ring-neutral-300 group-enabled:group-hover:ring-1',
 				)}
 			>
-				<Image unoptimized draggable={false} src={picture} alt="" fill className="object-cover" />
+				<Thumbnail src={picture} />
 			</span>
 			<span
 				className={clsx(
@@ -154,11 +154,7 @@ function Frame({
 					active ? 'ring-2 ring-white' : 'ring-neutral-400 group-enabled:group-hover:ring-1',
 				)}
 			>
-				{picture ? (
-					<Image unoptimized draggable={false} src={picture} alt="" fill className="object-cover" />
-				) : (
-					<span className="max-sm:hidden">{blank}</span>
-				)}
+				{picture ? <Thumbnail src={picture} /> : <span className="max-sm:hidden">{blank}</span>}
 				{writing && (
 					<span
 						className={clsx(

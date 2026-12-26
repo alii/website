@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import {useState} from 'react';
+import {Thumbnail} from './thumbnail';
 
 export interface Photo {
 	readonly large: string;
@@ -11,7 +12,7 @@ export interface Photo {
 function Photo({photo: {large, small}, alt}: {readonly photo: Photo; readonly alt: string}) {
 	return (
 		<>
-			<Image unoptimized src={small} alt="" fill className="object-cover" />
+			<Thumbnail src={small} />
 			{/* A new key, or the last look would stay up while this one loads */}
 			<Image key={large} unoptimized priority src={large} alt={alt} fill className="object-cover" />
 		</>

@@ -1,8 +1,8 @@
 import clsx from 'clsx';
-import Image from 'next/image';
 import {useEffect} from 'react';
 import {CheckIcon} from '../components/icons';
 import styles from './toast.module.css';
+import {Thumbnail} from './thumbnail';
 
 export interface Saving {
 	readonly looks: readonly {readonly slot: number; readonly picture: string | null}[];
@@ -60,9 +60,7 @@ export function SavingToast({
 										i === done && 'ring-2 ring-amber-400',
 									)}
 								>
-									{picture && (
-										<Image unoptimized src={picture} alt="" fill className="object-cover" />
-									)}
+									{picture && <Thumbnail src={picture} />}
 									{i < done && (
 										<span
 											className={clsx(
