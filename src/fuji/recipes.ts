@@ -1,12 +1,6 @@
 import {encode, type Look, type Settings} from './settings';
 
-export const groups = [
-	'Sunny days',
-	'People and every day',
-	'Cinema and night',
-	'Old film',
-	'Black and white',
-] as const;
+export const groups = ['Sun', 'People', 'Cinema', 'Vintage', 'B&W'] as const;
 
 export interface Recipe {
 	readonly id: string;
@@ -25,7 +19,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'KODACHROME 64',
 		title: 'Kodachrome 64',
 		use: 'Sunny landscapes',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2022/11/28/kodachrome-64-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -50,7 +44,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'VIVID VELVIA',
 		title: 'Vivid Velvia',
 		use: 'Bold landscapes',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2025/10/28/vivid-velvia-fujifilm-x-e5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -75,7 +69,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'EKTACHROME',
 		title: 'Thommy’s Ektachrome',
 		use: 'Crisp slide film',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2023/03/24/thommys-ektachrome-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -100,7 +94,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'PACIFIC BLUES',
 		title: 'Pacific Blues',
 		use: 'Beaches and summer',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2022/12/06/pacific-blues-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -125,7 +119,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'ASTIA AZURE',
 		title: 'Astia Azure',
 		use: 'Golden hour and blue skies',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2026/11/09/astia-azure-a-fujifilm-x-trans-iv-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -150,7 +144,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'ETERNA SUMMER',
 		title: 'Eterna Summer',
 		use: 'Hazy summer days',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2024/04/08/eterna-summer-fujifilm-x-trans-iv-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -175,7 +169,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'KODAK GOLD 200',
 		title: 'Kodak Gold 200',
 		use: 'Streets on a sunny day',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2023/10/24/kodak-gold-200-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -200,7 +194,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'SUPERIA XTRA 400',
 		title: 'Superia X-TRA 400',
 		use: 'Everyday colour',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2022/12/09/superia-xtra-400-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -225,7 +219,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'PUSHED ANALOG',
 		title: 'Pushed Analog',
 		use: 'Punchy sun, dusk and dawn',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2024/08/29/pushed-analog-fujifilm-x-t50-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -250,7 +244,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'APPALACHIAN NEGATIVE',
 		title: 'Appalachian Negative',
 		use: 'Hills and woods',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2024/06/18/appalachian-negative-fujifilm-x100vi-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -275,7 +269,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'AGFA ULTRA 100',
 		title: 'Agfa Ultra 100',
 		use: 'Loud, sunny colour',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2024/02/20/agfa-ultra-100-v2-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -300,7 +294,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'CALIFORNIA SUMMER',
 		title: 'California Summer',
 		use: 'Golden, sunny days',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2024/06/04/california-summer-fujifilm-x100vi-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -325,7 +319,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'TEXAS SUN',
 		title: 'Texas Sun',
 		use: 'Midday sun and sunsets',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2024/12/04/texas-sun-fujifilm-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -350,7 +344,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'KODACHROME 25',
 		title: 'Kodachrome 25',
 		use: 'Crisp slides, no grain',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2023/03/06/kodachrome-25-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -375,7 +369,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'VIVID CHROME',
 		title: 'Vivid Chrome',
 		use: 'Big colour in the sun',
-		group: 'Sunny days',
+		group: 'Sun',
 		source:
 			'https://fujixweekly.com/2026/04/13/vivid-chrome-a-fujifilm-recipe-for-x-and-gfx-cameras/',
 		look: {
@@ -400,7 +394,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'PROVIA POSITIVE',
 		title: 'Provia Positive',
 		use: 'Landscapes and streets',
-		group: 'Sunny days',
+		group: 'Sun',
 		source: 'https://fujixweekly.com/2026/05/27/fujifilm-recipe-provia-positive/',
 		look: {
 			film: 'Provia',
@@ -424,7 +418,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'PORTRA 400',
 		title: 'Kodak Portra 400',
 		use: 'Warm, soft portraits',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2022/12/16/kodak-portra-400-v2-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -449,7 +443,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'KODAK PRO 400',
 		title: 'Kodak Pro 400',
 		use: 'Portraits in daylight',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2025/09/06/kodak-pro-400-fujifilm-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -474,7 +468,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'PRO NEG 160C',
 		title: 'PRO Negative 160C',
 		use: 'Portraits in any light',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2024/03/27/pro-negative-160c-fujifilm-x100vi-film-simulation-recipe/',
 		look: {
@@ -499,7 +493,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'FUJICOLOR REALA 100',
 		title: 'Fujicolor Reala 100',
 		use: 'Natural, gentle portraits',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2023/09/06/fujicolor-reala-100-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -524,7 +518,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'FUJIFILM NEGATIVE',
 		title: 'Fujifilm Negative',
 		use: 'Clean colour in daylight',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2024/10/31/fujifilm-negative-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -549,7 +543,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'FUJICOLOR FILM',
 		title: 'Fujicolor Film',
 		use: 'Quiet, natural colour',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2024/09/18/fujicolor-film-fujifilm-x100vi-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -574,7 +568,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'COPENHAGEN NEGATIVE',
 		title: 'Copenhagen Negative',
 		use: 'City streets, sun or cloud',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2026/05/18/copenhagen-negative-a-fujifilm-recipe-for-fifth-generation-cameras/',
 		look: {
@@ -599,7 +593,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'PORTRA 800',
 		title: 'Kodak Portra 800',
 		use: 'Golden hour and midday',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2024/02/14/kodak-portra-800-v3-fujifilm-x-t5-x-trans-v-x-e4-x-trans-iv-film-simulation-recipe/',
 		look: {
@@ -624,7 +618,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'ROYAL GOLD 400',
 		title: 'Kodak Royal Gold 400',
 		use: 'Rich, warm prints',
-		group: 'People and every day',
+		group: 'People',
 		source:
 			'https://fujixweekly.com/2024/03/06/kodak-royal-gold-400-fujifilm-x-trans-iv-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -649,7 +643,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'CINESTILL 800T',
 		title: 'CineStill 800T',
 		use: 'Cities at night',
-		group: 'Cinema and night',
+		group: 'Cinema',
 		source:
 			'https://fujixweekly.com/2024/04/16/cinestill-800t-fujifilm-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -674,7 +668,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'VISION3 250D',
 		title: 'Kodak Vision3 250D',
 		use: 'Film stills in daylight',
-		group: 'Cinema and night',
+		group: 'Cinema',
 		source:
 			'https://fujixweekly.com/2023/12/19/kodak-vision3-250d-v2-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -699,7 +693,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'VINTAGE CINEMA',
 		title: 'Vintage Cinema',
 		use: 'Old films at golden hour',
-		group: 'Cinema and night',
+		group: 'Cinema',
 		source:
 			'https://fujixweekly.com/2024/06/07/vintage-cinema-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -724,7 +718,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'FUJICOLOR NATURA 1600',
 		title: 'Fujicolor Natura 1600',
 		use: 'Soft, grainy evenings',
-		group: 'Cinema and night',
+		group: 'Cinema',
 		source:
 			'https://fujixweekly.com/2024/02/29/fujicolor-natura-1600-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -749,7 +743,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'SUPERIA 1600',
 		title: 'Fujicolor Superia 1600',
 		use: 'Gritty low light',
-		group: 'Cinema and night',
+		group: 'Cinema',
 		source:
 			'https://fujixweekly.com/2024/02/25/fujicolor-superia-1600-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -774,7 +768,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'CINESTILL 400D',
 		title: 'CineStill 400D',
 		use: 'Golden hour, film style',
-		group: 'Cinema and night',
+		group: 'Cinema',
 		source:
 			'https://fujixweekly.com/2023/01/17/cinestill-400d-v2-a-fujifilm-x-trans-iv-v-film-simulation-recipe/',
 		look: {
@@ -799,7 +793,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'FLUORESCENT NIGHT',
 		title: 'Fluorescent Night',
 		use: 'Strip lights at night',
-		group: 'Cinema and night',
+		group: 'Cinema',
 		source:
 			'https://fujixweekly.com/2023/12/04/fluorescent-night-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -824,7 +818,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'TIMELESS NEGATIVE',
 		title: 'Timeless Negative',
 		use: 'Faded 1970s colour',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2022/11/30/timeless-negative-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -849,7 +843,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'VERICOLOR VPS',
 		title: 'Kodak Vericolor VPS',
 		use: 'Honey-coloured 1970s prints',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2025/07/07/kodak-vericolor-vps-fujifilm-x-e5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -874,7 +868,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'INDUSTRIAL 100',
 		title: 'Fujicolor 100 Industrial',
 		use: 'Odd, moody daylight',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2024/04/05/fujicolor-100-industrial-fujifilm-x100vi-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -899,7 +893,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'GOLD MAX 400 EXPIRED',
 		title: 'Kodak Gold Max 400',
 		use: 'Film past its date',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2024/12/31/kodak-gold-max-400-expired-fujifilm-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -924,7 +918,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'RETRO SLIDE',
 		title: 'Retro Slide',
 		use: 'Old slides in the sun',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2026/08/10/retro-slide-a-fujifilm-recipe-for-5th-gen-x-trans-v-cameras/',
 		look: {
@@ -949,7 +943,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'SUMMER OF 1960',
 		title: 'Summer of 1960',
 		use: '1960s holiday snaps',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2023/03/22/summer-of-1960-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -974,7 +968,7 @@ export const recipes: readonly Recipe[] = [
 		name: '1976 KODAK',
 		title: '1976 Kodak',
 		use: '1970s family album',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2023/08/03/1976-kodak-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -999,7 +993,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'NOSTALGIC AMERICANA',
 		title: 'Nostalgic Americana',
 		use: 'Road trips in the sun',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2024/04/29/nostalgic-americana-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -1024,7 +1018,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'CLASSIC AMBER',
 		title: 'Classic Amber',
 		use: 'Warms up cool light',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2025/11/01/classic-amber-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -1049,7 +1043,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'KODACOLOR VR 200',
 		title: 'Kodacolor VR 200',
 		use: 'Faded colour, deep shadows',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2025/04/16/kodacolor-vr-200-fujifilm-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -1074,7 +1068,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'CLASSIC RETRO',
 		title: 'Classic Retro',
 		use: 'Bright, cool retro',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2026/07/11/classic-retro-a-fujifilm-recipe-for-fifth-generation-cameras/',
 		look: {
@@ -1099,7 +1093,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'REDSCALE',
 		title: 'RedScale',
 		use: 'Everything goes red',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2025/02/18/redscale-fujifilm-x-trans-iv-v-film-simulation-recipe/',
 		look: {
@@ -1124,7 +1118,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'VINTAGE BRONZE',
 		title: 'Vintage Bronze',
 		use: 'Bronzed and faded',
-		group: 'Old film',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2023/01/13/vintage-bronze-fujifilm-x-t5-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -1149,7 +1143,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'CLASSIC BW',
 		title: 'Classic B&W',
 		use: 'Bold black and white',
-		group: 'Black and white',
+		group: 'B&W',
 		source: 'https://fujixweekly.com/2025/08/03/classic-bw-film-simulation-recipe/',
 		look: {
 			film: 'Acros+G',
@@ -1172,7 +1166,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'KODAK PLUS-X 125',
 		title: 'Kodak Plus-X 125',
 		use: 'Classic black and white',
-		group: 'Black and white',
+		group: 'B&W',
 		source:
 			'https://fujixweekly.com/2025/09/21/kodak-plus-x-125-fujifilm-x-trans-iv-x-trans-v-film-simulation-recipe/',
 		look: {
@@ -1196,7 +1190,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'ILFORD FP4 125',
 		title: 'Ilford FP4 Plus 125',
 		use: 'Soft black and white',
-		group: 'Black and white',
+		group: 'B&W',
 		source:
 			'https://fujixweekly.com/2022/12/28/ilford-fp4-plus-125-fujifilm-x-t5-x-trans-v-x-trans-iv-film-simulation-recipe/',
 		look: {
@@ -1220,7 +1214,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'T-MAX 100 SOFT',
 		title: 'Kodak T-Max 100',
 		use: 'Gentle black and white',
-		group: 'Black and white',
+		group: 'B&W',
 		source:
 			'https://fujixweekly.com/2024/10/07/kodak-t-max-100-soft-tone-a-film-simulation-recipe-for-fujifilm-x-trans-iv-x-trans-v-cameras-part-2/',
 		look: {
@@ -1244,7 +1238,7 @@ export const recipes: readonly Recipe[] = [
 		name: 'AGFA SCALA',
 		title: 'Agfa Scala',
 		use: 'Bright, bold slides',
-		group: 'Black and white',
+		group: 'B&W',
 		source: 'https://fujixweekly.com/2026/02/27/agfa-scala-fujifilm-recipe-for-x-trans-v-cameras/',
 		look: {
 			film: 'Acros',

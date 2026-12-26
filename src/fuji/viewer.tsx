@@ -14,7 +14,7 @@ export function Viewer({
 	const [split, setSplit] = useState(35);
 
 	return (
-		<div className="relative aspect-[2/3] h-full max-h-full min-h-0 max-w-full overflow-hidden rounded-lg bg-stone-900 leading-none">
+		<div className="relative aspect-[2/3] h-full max-h-full min-h-0 max-w-full overflow-hidden bg-black leading-none">
 			<Image
 				unoptimized
 				priority
@@ -46,19 +46,16 @@ export function Viewer({
 			/>
 			<div
 				aria-hidden
-				className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white peer-focus-visible:w-1.5 peer-focus-visible:bg-orange-400"
+				className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white peer-focus-visible:w-1.5 peer-focus-visible:bg-amber-400"
 				style={{left: `${split}%`}}
 			>
-				<span className="absolute top-1/2 left-1/2 flex size-10 -translate-1/2 items-center justify-center rounded-full bg-white text-[15px] font-bold text-stone-900">
+				<span className="absolute top-1/2 left-1/2 flex h-9 w-7 -translate-1/2 items-center justify-center rounded-[3px] bg-white text-[14px] font-bold text-black">
 					&harr;
 				</span>
 			</div>
 
-			<span className="pointer-events-none absolute bottom-3 left-3 rounded bg-black/65 px-2 py-1.5 text-[13px] text-white">
+			<span className="pointer-events-none absolute bottom-3 left-3 bg-black/70 px-1.5 py-1 text-[12px] text-white max-md:hidden [@media(max-height:600px)]:hidden">
 				As shot
-			</span>
-			<span className="pointer-events-none absolute right-3 bottom-3 rounded bg-black/65 px-2 py-1.5 text-[13px] text-white">
-				{title}
 			</span>
 		</div>
 	);

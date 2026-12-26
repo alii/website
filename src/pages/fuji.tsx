@@ -2,18 +2,28 @@ import clsx from 'clsx';
 import Head from 'next/head';
 import Image from 'next/image';
 import Link from 'next/link';
-import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ExternalLink} from '../components/external-link';
-import {Note} from '../components/note';
 import {fromBackup, toBackup} from '../fuji/backup';
 import {Camera, type Slot} from '../fuji/camera';
-import {pill, PillButton, pillButton, PillFile} from '../fuji/pill';
+import {Modal} from '../fuji/modal';
+import {PillButton, PillFile} from '../fuji/pill';
 import {CameraProblem, type ProblemKind} from '../fuji/ptp';
 import {choices, groups, recipes, recognise, type Choice} from '../fuji/recipes';
 import {describe, encode, filmName} from '../fuji/settings';
-import {clicks, sound, type Click} from '../fuji/sounds';
+import {clicks, sound} from '../fuji/sounds';
+import {SavingToast, type Saving} from '../fuji/toast';
+import toastStyles from '../fuji/toast.module.css';
 import {Viewer} from '../fuji/viewer';
-import {muted, row, rowLabel} from '../ui';
+import {row} from '../ui';
+
+const muted = 'text-neutral-400';
+const focusRing = 'outline-white outline-offset-2 group-focus-visible:outline-2';
+
+/** The holes along the edge of a strip of film. */
+const sprockets = {
+	backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='14'%3E%3Crect x='6' y='3' width='10' height='8' rx='2' fill='%23303030'/%3E%3C/svg%3E")`,
+};
 
 const AS_SHOT = 'as-shot';
 
@@ -26,6 +36,11 @@ type Phase =
 	| {readonly at: 'ready'}
 	| {readonly at: 'writing'; readonly slot: number}
 	| {readonly at: 'developing'};
+
+/** How many semitones up each saved slot sounds, which makes a major scale. */
+const scale = [0, 2, 4, 5, 7, 9, 11];
+
+const tabs = ['All', ...groups] as const;
 
 const never = () => () => {};
 
@@ -46,34 +61,20 @@ function isOwn(slot: Slot) {
 	return slot.name !== '' && idIn(slot) === null;
 }
 
-/** One picture you can pick, with its name underneath. */
-function Tile({
+/** A look you can pick. */
+function LookTile({
 	picture,
-	blank,
 	title,
 	note,
-	corner,
 	active,
-	dashed,
-	pulse,
 	disabled,
-	shape,
-	click,
 	onClick,
 }: {
-	/** Without one we show the blank text instead. */
-	readonly picture: string | null;
-	readonly blank: string;
+	readonly picture: string;
 	readonly title: string;
-	readonly note?: string | undefined;
-	readonly corner?: string;
+	readonly note: string;
 	readonly active: boolean;
-	readonly dashed?: boolean;
-	readonly pulse?: boolean;
 	readonly disabled: boolean;
-	/** Tailwind classes for how big the picture is. */
-	readonly shape: string;
-	readonly click: Click;
 	readonly onClick: () => void;
 }) {
 	return (
@@ -81,35 +82,99 @@ function Tile({
 			type="button"
 			aria-pressed={active}
 			disabled={disabled}
-			{...clicks(click, onClick)}
-			className="group block w-full cursor-pointer p-1 text-left leading-snug outline-none disabled:cursor-default sm:p-1.5"
+			{...clicks('shutter', onClick)}
+			className="group block w-full cursor-pointer p-1 text-left leading-snug outline-none disabled:cursor-default"
 		>
 			<span
 				className={clsx(
-					'relative flex items-center justify-center overflow-hidden rounded-md border p-1 text-center text-[13px] leading-snug outline-offset-2 outline-orange-700 group-focus-visible:outline-2 dark:outline-orange-300',
-					shape,
-					active
-						? 'border-transparent outline-3'
-						: 'border-stone-300 group-enabled:group-hover:border-stone-600 dark:border-stone-700 dark:group-enabled:group-hover:border-stone-300',
-					dashed && 'border-dashed',
-					pulse && 'motion-safe:animate-pulse',
+					'relative block aspect-square overflow-hidden bg-black',
+					focusRing,
+					active ? 'ring-2 ring-amber-400' : 'ring-neutral-300 group-enabled:group-hover:ring-1',
+				)}
+			>
+				<Image unoptimized draggable={false} src={picture} alt="" fill className="object-cover" />
+			</span>
+			<span
+				className={clsx(
+					'mt-1.5 block truncate text-[13px]',
+					active ? 'text-amber-400' : 'text-neutral-100',
+				)}
+			>
+				{title}
+			</span>
+			<span className={clsx(muted, 'block truncate text-[12px]')}>{note}</span>
+		</button>
+	);
+}
+
+/** One frame on the strip of film, which is one of the camera's slots. */
+function Frame({
+	number,
+	picture,
+	blank,
+	title,
+	changed,
+	active,
+	writing,
+	saved,
+	disabled,
+	onClick,
+}: {
+	readonly number: number;
+	/** Without one we show the blank text instead. */
+	readonly picture: string | null;
+	readonly blank: string;
+	readonly title: string;
+	readonly changed: boolean;
+	readonly active: boolean;
+	readonly writing: boolean;
+	/** It was just saved, so flash. */
+	readonly saved: boolean;
+	readonly disabled: boolean;
+	readonly onClick: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			aria-pressed={active}
+			disabled={disabled}
+			{...clicks('dial', onClick)}
+			className="group block w-full cursor-pointer px-[3px] text-left outline-none disabled:cursor-default"
+		>
+			<span
+				className={clsx(
+					'relative flex h-16 items-center justify-center overflow-hidden bg-neutral-900 px-1 text-center text-[12px] leading-tight text-neutral-400 sm:h-20 lg:h-28 [@media(max-height:600px)]:h-12',
+					focusRing,
+					active ? 'ring-2 ring-white' : 'ring-neutral-400 group-enabled:group-hover:ring-1',
 				)}
 			>
 				{picture ? (
 					<Image unoptimized draggable={false} src={picture} alt="" fill className="object-cover" />
 				) : (
-					<span className={clsx(muted, corner && 'max-sm:hidden')}>{blank}</span>
+					<span className="max-sm:hidden">{blank}</span>
 				)}
-				{corner && (
-					<span className="absolute top-1 left-1 rounded bg-black/65 px-1.5 py-1 text-[12px] leading-none font-bold text-white">
-						{corner}
-					</span>
+				{writing && (
+					<span
+						className={clsx(
+							toastStyles.scan,
+							'absolute inset-y-0 w-[3px] bg-amber-400 shadow-[0_0_12px_3px] shadow-amber-400/70',
+						)}
+					/>
+				)}
+				{saved && <span className={clsx(toastStyles.flash, 'absolute inset-0 bg-white')} />}
+			</span>
+			<span className="mt-1 flex items-baseline font-mono text-[12px] leading-snug tracking-normal text-amber-400">
+				<span className={clsx('pr-1.5 font-bold', active && 'text-white')}>C{number}</span>
+				<span className="min-w-0 flex-1 truncate uppercase max-sm:hidden">{title}</span>
+				{changed && (
+					<span
+						role="img"
+						aria-label="Not saved"
+						title="Not saved"
+						className="ml-1 size-1.5 shrink-0 self-center rounded-full bg-red-500"
+					/>
 				)}
 			</span>
-			<span className="mt-1 block truncate text-[13px]">{title}</span>
-			{note !== undefined && (
-				<span className={clsx(muted, 'block min-h-[1.4em] truncate text-[12px]')}>{note}</span>
-			)}
 		</button>
 	);
 }
@@ -137,8 +202,10 @@ function Command({children}: {readonly children: string}) {
 	const [copied, setCopied] = useState(false);
 
 	return (
-		<div className="flex flex-wrap items-center">
-			<code className="py-1 pr-3 text-[14px] leading-normal wrap-anywhere">{children}</code>
+		<div className="flex items-center border border-neutral-700 bg-black pl-3">
+			<code className="min-w-0 flex-1 py-2 pr-3 font-mono text-[14px] leading-normal tracking-normal wrap-anywhere text-amber-400">
+				{children}
+			</code>
 			<PillButton
 				onClick={() =>
 					void navigator.clipboard.writeText(children).then(
@@ -154,44 +221,50 @@ function Command({children}: {readonly children: string}) {
 }
 
 /** Shows while another app has the camera and we're trying to get it. */
-function Busy() {
+function Busy({onClose}: {readonly onClose: () => void}) {
 	const mac = /Mac/.test(navigator.userAgent);
 
 	return (
-		<div role="alert" className="max-w-[650px]">
-			<Note variant="info" title="Waiting for the camera">
-				{mac ? (
-					<>
-						<p>
-							Your Mac grabs cameras for itself. Paste this into Terminal to make it let go.
-							We&apos;ll connect by ourselves as soon as it does.
-						</p>
-						<Command>{letGo}</Command>
-						<p>If we&apos;re still waiting after that, this tells you which app has it:</p>
-						<Command>{whoHasIt}</Command>
-					</>
-				) : (
+		<Modal title="Waiting for the camera" onClose={onClose} closeLabel="Hide">
+			{mac ? (
+				<>
 					<p>
-						Another app is using the camera. Close it, and we&apos;ll connect by ourselves as soon
-						as it lets go.
+						Your Mac grabs cameras for itself. Paste this into Terminal to make it let go.
+						We&apos;ll connect by ourselves as soon as it does.
 					</p>
-				)}
-			</Note>
-		</div>
+					<Command>{letGo}</Command>
+					<p className={muted}>
+						If we&apos;re still waiting after that, this tells you which app has it:
+					</p>
+					<Command>{whoHasIt}</Command>
+				</>
+			) : (
+				<p>
+					Another app is using the camera. Close it, and we&apos;ll connect by ourselves as soon as
+					it lets go.
+				</p>
+			)}
+		</Modal>
 	);
 }
 
-function Problem({kind, message}: {readonly kind: ProblemKind; readonly message: string}) {
+function Problem({
+	kind,
+	message,
+	onClose,
+}: {
+	readonly kind: ProblemKind;
+	readonly message: string;
+	readonly onClose: () => void;
+}) {
 	return (
-		<div role="alert">
-			<Note variant="warning" title="That didn’t work">
-				<p>{message}</p>
-				{kind === 'usb-mode' && <UsbModeSteps />}
-				{kind === 'busy' && <p>Close it, then connect again.</p>}
-				{kind === 'photo' && <p>You can pick another photo, or use the example.</p>}
-				{kind === 'lost' && <p>Turn the camera off and on, check the cable and connect again.</p>}
-			</Note>
-		</div>
+		<Modal title="That didn’t work" onClose={onClose}>
+			<p>{message}</p>
+			{kind === 'usb-mode' && <UsbModeSteps />}
+			{kind === 'busy' && <p>Close it, then connect again.</p>}
+			{kind === 'photo' && <p>You can pick another photo, or use the example.</p>}
+			{kind === 'lost' && <p>Turn the camera off and on, check the cable and connect again.</p>}
+		</Modal>
 	);
 }
 
@@ -213,8 +286,12 @@ export default function FujiPage() {
 	const [limited, setLimited] = useState(false);
 	const [problem, setProblem] = useState<{kind: ProblemKind; message: string} | null>(null);
 	const [status, setStatus] = useState('');
-	const [group, setGroup] = useState<(typeof groups)[number]>(groups[0]);
-	const about = useRef<HTMLDialogElement>(null);
+	const [group, setGroup] = useState<(typeof tabs)[number]>('All');
+	const [open, setOpen] = useState<'about' | 'replace' | null>(null);
+	const [saving, setSaving] = useState<Saving | null>(null);
+	const hideSaving = useCallback(() => setSaving(null), []);
+	const [hideBusy, setHideBusy] = useState(false);
+	const [showSettings, setShowSettings] = useState(false);
 
 	const connected = phase.at !== 'idle' && phase.at !== 'connecting';
 	const working = phase.at === 'writing' || phase.at === 'developing';
@@ -274,6 +351,7 @@ export default function FujiPage() {
 		setProblem(null);
 		setStatus('');
 		setPhase({at: 'connecting', busy: false});
+		setHideBusy(false);
 		let opened: Camera | null = null;
 		try {
 			opened = await Camera.connect(navigator.usb!, () => setPhase({at: 'connecting', busy: true}));
@@ -342,24 +420,33 @@ export default function FujiPage() {
 		if (!open) return;
 		setProblem(null);
 
+		const order = [...picks].sort(([a], [b]) => a - b);
+		const looks = order.map(([slot, {id}]) => ({slot, picture: id ? thumbnail(id) : null}));
+		setSaving({looks, done: 0, finished: false});
+
 		let done = 0;
 		try {
-			for (const [number, {name, settings}] of [...picks].sort(([a], [b]) => a - b)) {
+			for (const [number, {name, settings}] of order) {
 				setPhase({at: 'writing', slot: number});
 				setStatus(`Saving C${number}. Don’t unplug the camera.`);
 				const saved = await open.write(number, name, settings);
 				setSlots(before => before.map(slot => (slot.number === number ? saved : slot)));
 				setPicks(before => new Map([...before].filter(([n]) => n !== number)));
-				sound('shutter', {emphasis: 'strong'});
+				sound('slot', {pitch: scale[done] ?? 0});
 				done++;
+				setSaving({looks, done, finished: false});
 			}
-			sound('success', {delay: 0.35});
+			// Let the last one land before the big finish
+			await new Promise(resolve => setTimeout(resolve, 400));
+			sound('success');
+			setSaving({looks, done, finished: true});
 			setPhase({at: 'ready'});
 			setStatus(
 				`Saved and checked ${done === 1 ? '1 slot' : `${done} slots`}. You can unplug the camera now, then press Q on it to try them.`,
 			);
 		} catch (error) {
 			setStatus('');
+			setSaving(null);
 			if (fail(error) === 'lost') {
 				forget();
 				return;
@@ -443,58 +530,8 @@ export default function FujiPage() {
 	const recipe = recipes.find(({id}) => id === lookId);
 	const replaced = slots.filter(slot => isOwn(slot) && picks.has(slot.number));
 
-	const cameraButtons = connected ? (
-		<>
-			<PillButton onClick={shuffle} disabled={working}>
-				Shuffle
-			</PillButton>
-			<PillButton onClick={() => void disconnect()} disabled={working}>
-				Disconnect
-			</PillButton>
-			<PillButton solid onClick={() => void save()} disabled={picks.size === 0 || working}>
-				{phase.at === 'writing'
-					? `Saving C${phase.slot}…`
-					: picks.size === 0
-						? 'Nothing to save'
-						: `Save ${picks.size === 1 ? '1 change' : `${picks.size} changes`}`}
-			</PillButton>
-		</>
-	) : (
-		<PillButton solid onClick={() => void connect()} disabled={!supported || phase.at !== 'idle'}>
-			{phase.at !== 'connecting'
-				? 'Connect camera'
-				: phase.busy
-					? 'Waiting for the camera…'
-					: 'Reading your camera…'}
-		</PillButton>
-	);
-
-	const messages = (
-		<>
-			{supported === false && (
-				<Note variant="info" title="Try another browser">
-					<p>
-						This browser can&apos;t talk to USB devices, so you can look around but not save. Use
-						Chrome, Edge or another Chromium browser on a computer or an Android phone.
-					</p>
-				</Note>
-			)}
-			{phase.at === 'connecting' && phase.busy && <Busy />}
-			{replaced.length > 0 && phase.at === 'ready' && (
-				<Note variant="warning" title="Check before you save">
-					<p>
-						This replaces {replaced.map(({number, name}) => `${name} in C${number}`).join(', ')}. Do
-						you want to download a backup first, so you can put it back later?
-					</p>
-					<PillButton onClick={downloadBackup}>Download a backup</PillButton>
-				</Note>
-			)}
-			{problem && <Problem {...problem} />}
-		</>
-	);
-
 	return (
-		<div className="flex h-dvh flex-col overflow-hidden">
+		<div className="flex h-dvh flex-col overflow-hidden bg-neutral-950 text-neutral-200 scheme-dark [&_a]:text-amber-400!">
 			<Head>
 				<title>Fuji recipes</title>
 				<meta
@@ -503,57 +540,126 @@ export default function FujiPage() {
 				/>
 			</Head>
 
-			<header className="flex shrink-0 flex-wrap items-center border-b border-stone-200 px-3 py-1.5 sm:px-4 dark:border-stone-800">
-				<Link href="/" className={clsx(row, 'py-1 pr-3 text-[14px]')}>
-					<span className={clsx(rowLabel, 'group-hover:underline')}>alistair.sh</span>
-				</Link>
-				<h1 className="font-serif text-xl leading-tight font-semibold text-stone-900 max-sm:sr-only dark:text-stone-100">
-					Fuji recipes
-				</h1>
+			<header className="flex shrink-0 flex-wrap items-center border-b border-neutral-800 bg-neutral-900 px-3 py-1 sm:px-4">
+				<h1 className="pr-3 text-[16px] leading-tight font-bold text-white">Fuji recipes</h1>
+				<p className="flex items-center pr-2 font-mono text-[13px] leading-tight tracking-normal text-neutral-300 max-sm:hidden">
+					<span
+						aria-hidden
+						className={clsx(
+							'mr-1.5 size-2 rounded-full',
+							connected
+								? 'bg-green-500'
+								: phase.at === 'connecting'
+									? 'bg-amber-400 motion-safe:animate-pulse'
+									: 'bg-neutral-600',
+						)}
+					/>
+					{connected ? model : phase.at === 'connecting' ? 'Connecting' : 'No camera'}
+				</p>
 				<button
 					type="button"
-					onClick={() => about.current?.showModal()}
-					className={clsx(row, 'cursor-pointer px-3 py-1 text-[14px]')}
+					onClick={() => setOpen('about')}
+					className={clsx(row, 'cursor-pointer px-2 py-1.5 text-[14px] leading-tight')}
 				>
-					<span className={clsx(rowLabel, muted, 'group-hover:underline')}>About and backups</span>
+					<span className={clsx(focusRing, muted, 'group-hover:text-white')}>
+						About and backups
+					</span>
 				</button>
-				<div className="ml-auto flex items-center">{cameraButtons}</div>
+				<Link
+					href="/"
+					className={clsx(row, 'px-2 py-1.5 text-[14px] leading-tight max-[359px]:hidden')}
+				>
+					<span className={clsx(focusRing, muted, 'group-hover:text-white')}>alistair.sh</span>
+				</Link>
+
+				<div className="flex items-center sm:ml-auto">
+					{connected ? (
+						<>
+							<PillButton onClick={() => void disconnect()} disabled={working}>
+								Disconnect
+							</PillButton>
+							<PillButton onClick={shuffle} disabled={working}>
+								Shuffle
+							</PillButton>
+							<PillButton
+								solid
+								onClick={() => (replaced.length > 0 ? setOpen('replace') : void save())}
+								disabled={picks.size === 0 || working}
+							>
+								{phase.at === 'writing'
+									? `Saving C${phase.slot}…`
+									: picks.size === 0
+										? 'Nothing to save'
+										: `Save ${picks.size === 1 ? '1 change' : `${picks.size} changes`}`}
+							</PillButton>
+						</>
+					) : supported === false ? (
+						<p className="py-1.5 text-[14px] leading-tight font-semibold text-amber-400">
+							Saving only works in Chrome or Edge on a computer
+						</p>
+					) : (
+						<PillButton
+							solid
+							onClick={() => void connect()}
+							disabled={!supported || phase.at !== 'idle'}
+						>
+							{phase.at !== 'connecting'
+								? 'Connect camera'
+								: phase.busy
+									? 'Waiting for the camera…'
+									: 'Reading your camera…'}
+						</PillButton>
+					)}
+				</div>
 			</header>
 
 			<main className="flex min-h-0 flex-1 flex-col md:flex-row">
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
-					<section
-						aria-label="Close up"
-						className="relative flex min-h-0 flex-1 items-center justify-center gap-8 p-3 sm:p-4"
-					>
+					<section aria-label="Close up" className="relative flex min-h-0 flex-1 flex-col">
 						{recipe ? (
 							<>
-								<Viewer before={picture(AS_SHOT)} after={picture(recipe.id)} title={recipe.title} />
-								<div className="w-60 shrink-0 max-lg:hidden">
-									<h2 className="font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
-										{recipe.title}
-									</h2>
-									<p className="mb-2 leading-snug">{recipe.use}</p>
-									<dl className="grid grid-cols-[auto_1fr] gap-x-4 text-[13px] leading-relaxed">
-										{describe(encode(recipe.look)).map(([name, value]) => (
-											<div key={name} className="contents">
-												<dt className={muted}>{name}</dt>
-												<dd>{value}</dd>
-											</div>
-										))}
-									</dl>
-									<p className="mt-2 text-[13px] leading-snug">
-										<ExternalLink href={recipe.source}>More photos on Fuji X Weekly</ExternalLink>
-									</p>
+								<div className="flex min-h-0 flex-1 items-center justify-center px-3 pt-3">
+									<Viewer
+										before={picture(AS_SHOT)}
+										after={picture(recipe.id)}
+										title={recipe.title}
+									/>
+								</div>
+								{showSettings && (
+									<div className="absolute top-3 right-3 bottom-16 w-[min(320px,calc(100%-1.5rem))] overflow-y-auto border border-neutral-700 bg-neutral-900/95 text-[13px] leading-tight">
+										<dl>
+											{describe(encode(recipe.look)).map(([name, value]) => (
+												<div
+													key={name}
+													className="flex justify-between gap-3 border-b border-neutral-800 px-3 py-[7px]"
+												>
+													<dt className={muted}>{name}</dt>
+													<dd className="text-right text-white">{value}</dd>
+												</div>
+											))}
+										</dl>
+										<p className="px-3 py-2.5">
+											<ExternalLink href={recipe.source}>More photos on Fuji X Weekly</ExternalLink>
+										</p>
+									</div>
+								)}
+								<div className="flex shrink-0 items-center px-4 py-2 leading-tight">
+									<div className="min-w-0 flex-1">
+										<h2 className="truncate text-[16px] font-bold text-white">{recipe.title}</h2>
+										<p className={clsx(muted, 'truncate text-[13px]')}>{recipe.use}</p>
+									</div>
+									<PillButton click="dial" onClick={() => setShowSettings(!showSettings)}>
+										{showSettings ? 'Hide settings' : 'Settings'}
+									</PillButton>
 								</div>
 							</>
 						) : (
-							<div className="max-w-sm text-center leading-snug text-pretty">
-								<p className="font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
+							<div className="m-auto max-w-sm p-4 text-center leading-snug text-pretty">
+								<h2 className="text-xl leading-tight font-bold text-white">
 									{connected && current.name !== ''
 										? `C${current.number} has your own look, ${current.name}`
 										: `Pick a look for C${current.number}`}
-								</p>
+								</h2>
 								<p className={clsx(muted, 'mt-2 text-[15px]')}>
 									{connected
 										? 'Tap any look to try it here. Nothing changes on your camera until you save.'
@@ -561,65 +667,76 @@ export default function FujiPage() {
 								</p>
 							</div>
 						)}
+						{saving && <SavingToast saving={saving} model={model} onGone={hideSaving} />}
 					</section>
 
-					<div className="max-h-[45%] shrink-0 overflow-y-auto px-4 *:my-2 empty:hidden [&_.not-prose]:my-2">
-						{messages}
-					</div>
-
-					<section
-						aria-label="Slots"
-						className="shrink-0 border-t border-stone-200 px-2 pt-1 sm:px-3 dark:border-stone-800"
-					>
-						<ul className="grid list-none grid-cols-7 p-0">
+					<section aria-label="Slots" className="shrink-0 bg-black">
+						<div
+							aria-hidden
+							className="h-[14px] [@media(max-height:600px)]:hidden"
+							style={sprockets}
+						/>
+						<ul className="grid list-none grid-cols-7 px-1 py-0.5">
 							{shownSlots.map(slot => {
 								const change = picks.get(slot.number);
 								const id = change ? change.id : idIn(slot);
 								const empty = !change && slot.name === '';
 								return (
 									<li key={slot.number} className="min-w-0">
-										<Tile
-											shape="h-14 sm:h-20 lg:h-24"
-											corner={`C${slot.number}`}
+										<Frame
+											number={slot.number}
 											picture={id ? thumbnail(id) : null}
 											blank={
 												empty ? (connected ? 'Empty' : '') : filmName((change ?? slot).settings)
 											}
-											title={change?.title ?? (slot.name || '\u00a0')}
-											note={change ? 'Not saved' : ''}
+											title={change?.title ?? slot.name}
+											changed={change !== undefined}
 											active={slot.number === current.number}
-											dashed={empty}
-											pulse={phase.at === 'writing' && phase.slot === slot.number}
+											writing={phase.at === 'writing' && phase.slot === slot.number}
+											saved={
+												saving?.looks
+													.slice(0, saving.done)
+													.some(look => look.slot === slot.number) ?? false
+											}
 											disabled={working}
-											click="dial"
 											onClick={() => setSelected(slot.number)}
 										/>
 									</li>
 								);
 							})}
 						</ul>
+						<div
+							aria-hidden
+							className="h-[14px] [@media(max-height:600px)]:hidden"
+							style={sprockets}
+						/>
 						<p
 							role="status"
-							className={clsx(muted, 'min-h-[1.5em] px-1.5 pb-1 text-[13px] leading-normal')}
+							className={clsx(
+								muted,
+								'min-h-[2.2em] bg-neutral-950 px-4 py-1.5 text-[13px] leading-snug text-pretty max-md:empty:hidden [@media(max-height:600px)]:empty:hidden',
+							)}
 						>
 							{status ||
-								(!connected && supported !== false && (
-									<>
-										Before you connect, set <b>Connection mode</b> on the camera to{' '}
-										<b>USB RAW conv./backup restore</b>. It&apos;s in the spanner menu, under{' '}
-										<b>Network/USB setting</b>.
-									</>
-								))}
+								(supported === false
+									? 'You can still look through all the looks here. To put them on your camera, open this page on a computer.'
+									: !connected && (
+											<>
+												Before you connect, set <b>Connection mode</b> on the camera to{' '}
+												<b>USB RAW conv./backup restore</b>. It&apos;s in the spanner menu, under{' '}
+												<b>Network/USB setting</b>.
+											</>
+										))}
 						</p>
 					</section>
 				</div>
 
 				<section
 					aria-label="Looks"
-					className="flex min-h-0 shrink-0 flex-col border-stone-200 max-md:h-[42%] max-md:border-t md:w-[300px] md:border-l xl:w-[380px] dark:border-stone-800"
+					className="flex min-h-0 shrink-0 flex-col border-neutral-800 bg-neutral-900 max-md:h-[246px] max-md:border-t md:w-[300px] md:border-l xl:w-[380px]"
 				>
-					<div className="flex shrink-0 items-center justify-between px-3 pt-2 max-md:pt-1">
-						<h2 className="font-serif text-lg leading-tight font-semibold text-stone-900 dark:text-stone-100">
+					<div className="flex shrink-0 items-center justify-between pt-1.5 pr-1 pl-3">
+						<h2 className="text-[15px] leading-tight font-bold text-white">
 							Looks for C{current.number}
 						</h2>
 						<PillButton click="dial" onClick={() => pick(null)} disabled={!picked || working}>
@@ -629,23 +746,23 @@ export default function FujiPage() {
 					<div
 						role="group"
 						aria-label="Kinds of look"
-						className="flex shrink-0 overflow-x-auto px-3 py-1 md:flex-wrap"
+						className="flex shrink-0 border-b border-neutral-700 px-1"
 					>
-						{groups.map(name => (
+						{tabs.map(name => (
 							<button
 								key={name}
 								type="button"
 								aria-pressed={name === group}
 								{...clicks('dial', () => setGroup(name))}
-								className={clsx(row, 'shrink-0 cursor-pointer py-1 pr-1.5')}
+								className={clsx(row, 'flex-auto cursor-pointer px-1 text-center')}
 							>
 								<span
 									className={clsx(
-										rowLabel,
-										'block rounded-full px-2.5 py-1 text-[13px] leading-snug',
+										focusRing,
+										'-mb-px block border-b-2 py-2 text-[14px] leading-tight',
 										name === group
-											? 'bg-stone-800 text-white dark:bg-stone-200 dark:text-stone-950'
-											: 'bg-stone-200/70 group-hover:bg-stone-300 dark:bg-stone-800 dark:group-hover:bg-stone-700',
+											? 'border-amber-400 text-white'
+											: 'border-transparent text-neutral-400 group-hover:text-white',
 									)}
 								>
 									{name}
@@ -656,20 +773,17 @@ export default function FujiPage() {
 					<ul
 						key={group}
 						aria-label={group}
-						className="grid min-h-0 flex-1 list-none content-start overflow-auto px-2 py-1 max-md:auto-cols-[104px] max-md:grid-flow-col md:grid-cols-2 xl:grid-cols-3"
+						className="grid min-h-0 flex-1 list-none content-start overflow-auto p-2 max-md:auto-cols-[104px] max-md:grid-flow-col md:grid-cols-2 xl:grid-cols-3"
 					>
 						{recipes.map((recipe, i) =>
-							recipe.group === group ? (
+							group === 'All' || recipe.group === group ? (
 								<li key={recipe.id} className="min-w-0">
-									<Tile
-										shape="aspect-square"
+									<LookTile
 										picture={thumbnail(recipe.id)}
-										blank=""
 										title={recipe.title}
 										note={recipe.use}
 										active={recipe.id === lookId}
 										disabled={working}
-										click="shutter"
 										onClick={() => pick(choices[i]!)}
 									/>
 								</li>
@@ -679,24 +793,46 @@ export default function FujiPage() {
 				</section>
 			</main>
 
-			<dialog
-				ref={about}
-				aria-label="About and backups"
-				onClick={event => {
-					if (event.target === event.currentTarget) event.currentTarget.close();
-				}}
-				className="m-auto max-h-[85dvh] w-[min(560px,calc(100vw-2rem))] rounded-lg bg-[#faf8f4] p-0 text-stone-700 backdrop:bg-black/50 dark:bg-[#1c1815] dark:text-stone-300"
-			>
-				<div className="p-5 text-[15px] leading-normal text-pretty [&_p]:mb-3">
-					<h2 className="mb-2 font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
-						About and backups
-					</h2>
+			{phase.at === 'connecting' && phase.busy && !hideBusy && (
+				<Busy onClose={() => setHideBusy(true)} />
+			)}
+			{problem && <Problem {...problem} onClose={() => setProblem(null)} />}
+
+			{open === 'replace' && (
+				<Modal
+					title="Replace your own look?"
+					onClose={() => setOpen(null)}
+					closeLabel="Cancel"
+					actions={
+						<>
+							<PillButton onClick={downloadBackup}>Download a backup</PillButton>
+							<PillButton
+								solid
+								onClick={() => {
+									setOpen(null);
+									void save();
+								}}
+							>
+								Save anyway
+							</PillButton>
+						</>
+					}
+				>
+					<p>
+						This replaces {replaced.map(({number, name}) => `${name} in C${number}`).join(', ')}. If
+						you download a backup first, you can put it back later.
+					</p>
+				</Modal>
+			)}
+
+			{open === 'about' && (
+				<Modal title="About and backups" onClose={() => setOpen(null)}>
 					{connected ? (
-						<div className="mb-3 flex flex-wrap">
+						<div className="flex flex-wrap">
 							<PillFile
 								accept=".raf"
 								onFile={file => {
-									about.current?.close();
+									setOpen(null);
 									void develop(file);
 								}}
 								disabled={working}
@@ -709,7 +845,7 @@ export default function FujiPage() {
 							<PillFile
 								accept="application/json,.json"
 								onFile={file => {
-									about.current?.close();
+									setOpen(null);
 									void openBackup(file);
 								}}
 								disabled={working}
@@ -748,11 +884,8 @@ export default function FujiPage() {
 						</ExternalLink>
 						.
 					</p>
-					<button type="button" onClick={() => about.current?.close()} className={pillButton}>
-						<span className={pill()}>Close</span>
-					</button>
-				</div>
-			</dialog>
+				</Modal>
+			)}
 		</div>
 	);
 }

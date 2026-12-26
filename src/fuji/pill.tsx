@@ -2,16 +2,16 @@ import clsx from 'clsx';
 import type {ReactNode} from 'react';
 import {clicks, type Click} from './sounds';
 
-// The padding around the pill is part of the button, so there are no dead spots between them
+// The padding around the label is part of the button, so there are no dead spots between them
 export const pillButton =
 	'group cursor-pointer py-1 pr-2 text-left outline-none disabled:cursor-default disabled:opacity-40';
 
 export function pill(solid = false) {
 	return clsx(
-		'inline-block rounded-full border px-4 py-1.5 text-[15px] leading-normal outline-offset-2 outline-current group-focus-visible:outline-2 group-has-focus-visible:outline-2',
+		'inline-block whitespace-nowrap rounded-[3px] border px-3 py-1.5 text-[14px] leading-tight outline-offset-2 outline-white group-focus-visible:outline-2 group-has-focus-visible:outline-2',
 		solid
-			? 'border-orange-800 bg-orange-800 text-white group-enabled:group-hover:bg-orange-700 dark:border-orange-300 dark:bg-orange-300 dark:text-stone-950 dark:group-enabled:group-hover:bg-orange-200'
-			: 'border-stone-400 text-stone-800 group-hover:border-stone-800 dark:border-stone-600 dark:text-stone-200 dark:group-hover:border-stone-200',
+			? 'border-amber-400 bg-amber-400 font-semibold text-black group-enabled:group-hover:border-amber-300 group-enabled:group-hover:bg-amber-300'
+			: 'border-neutral-600 bg-neutral-800 text-neutral-100 group-hover:border-neutral-400',
 	);
 }
 

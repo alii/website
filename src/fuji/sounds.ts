@@ -66,6 +66,46 @@ export const camera = defineTheme({
 			layers: [blades(0, 1, 0.85)],
 		},
 		'shutter-up': {gain: 1.2, vary: {pitch: 0.015, level: 0.08}, layers: [blades(0, 0.86, 1)]},
+		/** A look going into its slot. Each one is a bit higher than the last. */
+		'slot': {
+			gain: 1.2,
+			layers: [
+				struck({
+					frequency: 392,
+					material: 'marimba',
+					attack: 0.004,
+					decay: 0.16,
+					peak: 0.1,
+					hardness: 900,
+					contact: 0.03,
+				}),
+				knock(196, {decay: 0.03, peak: 0.08}),
+			],
+		},
+		/** Two soft notes going up. */
+		'success': {
+			gain: 1.1,
+			layers: [
+				struck({
+					frequency: 587.3,
+					material: 'marimba',
+					attack: 0.004,
+					decay: 0.3,
+					peak: 0.09,
+					hardness: 900,
+					contact: 0.03,
+				}),
+				struck({
+					frequency: 880,
+					material: 'marimba',
+					attack: 0.004,
+					decay: 0.55,
+					peak: 0.08,
+					hardness: 0,
+					offset: 0.11,
+				}),
+			],
+		},
 		/** Winding the film on, until it stops. */
 		'wind': {
 			gain: 1,
@@ -82,7 +122,8 @@ export const camera = defineTheme({
 /** Things that click when you press them and again when you let go. */
 export type Click = 'dial' | 'shutter';
 
-type Sound = Click | `${Click}-${'down' | 'up'}` | 'wind' | 'success' | 'warning' | 'error';
+type Sound =
+	Click | `${Click}-${'down' | 'up'}` | 'wind' | 'slot' | 'success' | 'warning' | 'error';
 
 export function sound(name: Sound, options?: PlayOptions) {
 	setTheme(camera);
