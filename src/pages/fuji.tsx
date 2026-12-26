@@ -103,7 +103,7 @@ function LookTile({
 			>
 				{title}
 			</span>
-			<span className={clsx(muted, 'block truncate text-[12px]')}>{note}</span>
+			<span className={clsx(muted, 'tiny:hidden block truncate text-[12px]')}>{note}</span>
 		</button>
 	);
 }
@@ -144,7 +144,7 @@ function Frame({
 		>
 			<span
 				className={clsx(
-					'relative flex h-16 items-center justify-center overflow-hidden bg-neutral-900 px-1 text-center text-[12px] leading-tight text-neutral-400 sm:h-20 lg:h-28 [@media(max-height:600px)]:h-12',
+					'tiny:hidden relative flex h-16 items-center justify-center overflow-hidden bg-neutral-900 px-1 text-center text-[12px] leading-tight text-neutral-400 sm:h-20 lg:h-28 [@media(max-height:600px)]:h-12',
 					focusRing,
 					active ? 'ring-2 ring-white' : 'ring-neutral-400 group-enabled:group-hover:ring-1',
 				)}
@@ -164,9 +164,20 @@ function Frame({
 				)}
 				{saved && <span className={clsx(toastStyles.flash, 'absolute inset-0 bg-white')} />}
 			</span>
-			<span className="mt-1 flex items-baseline font-mono text-[12px] leading-snug tracking-normal text-amber-400">
-				<span className={clsx('pr-1.5 font-bold', active && 'text-white')}>C{number}</span>
-				<span className="min-w-0 flex-1 truncate uppercase max-sm:hidden">{title}</span>
+			<span
+				className={clsx(
+					'mt-1 flex items-baseline font-mono text-[12px] leading-snug tracking-normal text-amber-400',
+					// Half a screen only has room for the label
+					'tiny:my-1 tiny:justify-center tiny:rounded-[3px] tiny:py-1 tiny:group-focus-visible:outline-2 outline-offset-2 outline-white',
+					active && 'tiny:bg-white',
+				)}
+			>
+				<span
+					className={clsx('tiny:pr-0 pr-1.5 font-bold', active && 'tiny:text-black text-white')}
+				>
+					C{number}
+				</span>
+				<span className="tiny:hidden min-w-0 flex-1 truncate uppercase max-sm:hidden">{title}</span>
 				{changed && (
 					<span
 						role="img"
@@ -540,7 +551,7 @@ export default function FujiPage() {
 	const replaced = slots.filter(slot => isOwn(slot) && picks.has(slot.number));
 
 	return (
-		<div className="flex h-dvh flex-col overflow-hidden bg-neutral-950 text-neutral-200 scheme-dark [&_a]:text-amber-400!">
+		<div className="tiny:min-h-[372px] flex h-dvh flex-col overflow-hidden bg-neutral-950 text-neutral-200 scheme-dark [&_a]:text-amber-400!">
 			<Head>
 				<title>Fuji recipes</title>
 				<meta
@@ -571,17 +582,20 @@ export default function FujiPage() {
 					className={clsx(row, 'cursor-pointer px-2 py-1.5 text-[14px] leading-tight')}
 				>
 					<span className={clsx(focusRing, muted, 'group-hover:text-white')}>
-						About and backups
+						About<span className="tiny:hidden"> and backups</span>
 					</span>
 				</button>
 				<Link
 					href="/"
-					className={clsx(row, 'px-2 py-1.5 text-[14px] leading-tight max-[359px]:hidden')}
+					className={clsx(
+						row,
+						'tiny:hidden px-2 py-1.5 text-[14px] leading-tight max-[359px]:hidden',
+					)}
 				>
 					<span className={clsx(focusRing, muted, 'group-hover:text-white')}>alistair.sh</span>
 				</Link>
 
-				<div className="flex items-center sm:ml-auto">
+				<div className="tiny:ml-auto flex items-center sm:ml-auto">
 					{connected ? (
 						<>
 							<PillButton onClick={() => void disconnect()} disabled={working}>
@@ -604,7 +618,8 @@ export default function FujiPage() {
 						</>
 					) : supported === false ? (
 						<p className="py-1.5 text-[14px] leading-tight font-semibold text-amber-400">
-							Saving only works in Chrome or Edge on a computer
+							<span className="tiny:hidden">Saving only works in Chrome or Edge on a computer</span>
+							<span className="tiny:inline hidden">Saving needs a computer</span>
 						</p>
 					) : (
 						<PillButton
@@ -624,10 +639,13 @@ export default function FujiPage() {
 
 			<main className="flex min-h-0 flex-1 flex-col md:flex-row">
 				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
-					<section aria-label="Close up" className="relative flex min-h-0 flex-1 flex-col">
+					<section
+						aria-label="Close up"
+						className="tiny:flex-row tiny:items-stretch relative flex min-h-0 flex-1 flex-col"
+					>
 						{recipe ? (
 							<>
-								<div className="flex min-h-0 flex-1 items-center justify-center px-3 pt-3">
+								<div className="tiny:p-2 flex min-h-0 flex-1 items-center justify-center px-3 pt-3">
 									<Viewer
 										before={picture(AS_SHOT)}
 										after={picture(recipe.id)}
@@ -635,7 +653,12 @@ export default function FujiPage() {
 									/>
 								</div>
 								{showSettings && (
-									<div className="absolute top-3 right-3 bottom-16 w-[min(320px,calc(100%-1.5rem))] overflow-y-auto border border-neutral-700 bg-neutral-900/95 text-[13px] leading-tight">
+									<div className="tiny:fixed tiny:inset-3 tiny:w-auto tiny:bg-neutral-900 absolute top-3 right-3 bottom-16 z-20 w-[min(320px,calc(100%-1.5rem))] overflow-y-auto border border-neutral-700 bg-neutral-900/95 text-[13px] leading-tight">
+										<div className="tiny:flex sticky top-0 hidden justify-end border-b border-neutral-800 bg-neutral-900 pt-1">
+											<PillButton click="dial" onClick={() => setShowSettings(false)}>
+												Close
+											</PillButton>
+										</div>
 										<dl>
 											{describe(encode(recipe.look)).map(([name, value]) => (
 												<div
@@ -652,8 +675,8 @@ export default function FujiPage() {
 										</p>
 									</div>
 								)}
-								<div className="flex shrink-0 items-center px-4 py-2 leading-tight">
-									<div className="min-w-0 flex-1">
+								<div className="tiny:w-[44%] tiny:flex-col tiny:items-start tiny:justify-center tiny:py-0 tiny:pr-2 tiny:pl-1 flex shrink-0 items-center px-4 py-2 leading-tight">
+									<div className="tiny:w-full tiny:flex-none min-w-0 flex-1">
 										<h2 className="truncate text-[16px] font-bold text-white">{recipe.title}</h2>
 										<p className={clsx(muted, 'truncate text-[13px]')}>{recipe.use}</p>
 									</div>
@@ -663,13 +686,13 @@ export default function FujiPage() {
 								</div>
 							</>
 						) : (
-							<div className="m-auto max-w-sm p-4 text-center leading-snug text-pretty">
+							<div className="tiny:py-1 m-auto max-h-full max-w-sm overflow-y-auto p-4 text-center leading-snug text-pretty">
 								<h2 className="text-xl leading-tight font-bold text-white">
 									{connected && current.name !== ''
 										? `C${current.number} has your own look, ${current.name}`
 										: `Pick a look for C${current.number}`}
 								</h2>
-								<p className={clsx(muted, 'mt-2 text-[15px]')}>
+								<p className={clsx(muted, 'tiny:mt-1 tiny:text-[13px] mt-2 text-[15px]')}>
 									{connected
 										? 'Tap any look to try it here. Nothing changes on your camera until you save.'
 										: 'Your camera has seven slots for looks. Tap a slot, then tap a look to try it.'}
@@ -682,7 +705,7 @@ export default function FujiPage() {
 					<section aria-label="Slots" className="shrink-0 bg-black">
 						<div
 							aria-hidden
-							className="h-[14px] [@media(max-height:600px)]:hidden"
+							className="short:hidden h-[14px] [@media(max-height:600px)]:hidden"
 							style={sprockets}
 						/>
 						<ul className="grid list-none grid-cols-7 px-1 py-0.5">
@@ -716,7 +739,7 @@ export default function FujiPage() {
 						</ul>
 						<div
 							aria-hidden
-							className="h-[14px] [@media(max-height:600px)]:hidden"
+							className="short:hidden h-[14px] [@media(max-height:600px)]:hidden"
 							style={sprockets}
 						/>
 						<p
@@ -724,6 +747,8 @@ export default function FujiPage() {
 							className={clsx(
 								muted,
 								'min-h-[2.2em] bg-neutral-950 px-4 py-1.5 text-[13px] leading-snug text-pretty max-md:empty:hidden [@media(max-height:600px)]:empty:hidden',
+								// Only a tip, and the photo needs the room more
+								!status && 'short:hidden',
 							)}
 						>
 							{status ||
@@ -742,7 +767,7 @@ export default function FujiPage() {
 
 				<section
 					aria-label="Looks"
-					className="flex min-h-0 shrink-0 flex-col border-neutral-800 bg-neutral-900 max-md:h-[246px] max-md:border-t md:w-[300px] md:border-l xl:w-[380px]"
+					className="tiny:h-[212px] flex min-h-0 shrink-0 flex-col border-neutral-800 bg-neutral-900 max-md:h-[246px] max-md:border-t md:w-[300px] md:border-l xl:w-[380px]"
 				>
 					<div className="flex shrink-0 items-center pt-1.5 pr-1 pl-3 md:flex-wrap">
 						<h2 className="shrink-0 text-[15px] leading-tight font-bold text-white md:flex-1">
@@ -806,7 +831,7 @@ export default function FujiPage() {
 						ref={looks}
 						key={tab}
 						aria-label={searching ? 'Search results' : tab}
-						className="grid min-h-0 flex-1 list-none content-start overflow-auto p-2 max-md:auto-cols-[104px] max-md:grid-flow-col md:grid-cols-2 xl:grid-cols-3"
+						className="tiny:auto-cols-[88px] grid min-h-0 flex-1 list-none content-start overflow-auto p-2 max-md:auto-cols-[104px] max-md:grid-flow-col md:grid-cols-2 xl:grid-cols-3"
 					>
 						{shownLooks.map(recipe => (
 							<li key={recipe.id} className="min-w-0">

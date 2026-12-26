@@ -14,7 +14,7 @@ export function Viewer({
 	const [split, setSplit] = useState(35);
 
 	return (
-		<div className="relative aspect-[2/3] h-full max-h-full min-h-0 max-w-full overflow-hidden bg-black leading-none">
+		<div className="tiny:aspect-auto tiny:w-full relative aspect-[2/3] h-full max-h-full min-h-0 max-w-full overflow-hidden bg-black leading-none">
 			<Image
 				unoptimized
 				priority

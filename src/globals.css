@@ -1,5 +1,9 @@
 @import 'tailwindcss';
 
+/* A phone with the browser's bars showing, then one where an app like X only gives us half the screen */
+@custom-variant short (@media (max-width: 767px) and (max-height: 700px));
+@custom-variant tiny (@media (max-width: 767px) and (max-height: 640px));
+
 @plugin '@tailwindcss/typography';
 
 /* Self-hosted fonts (latin subsets, variable weight) — plain @font-face
