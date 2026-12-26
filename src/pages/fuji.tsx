@@ -40,6 +40,11 @@ function idIn(slot: Slot) {
 	return slot.name === '' ? null : (recognise(slot.settings)?.id ?? null);
 }
 
+/** Is there a look in this slot that we couldn't put back? */
+function isOwn(slot: Slot) {
+	return slot.name !== '' && idIn(slot) === null;
+}
+
 /** One picture you can pick, with its name underneath. */
 function Tile({
 	picture,
@@ -396,12 +401,34 @@ export default function FujiPage() {
 		});
 	}
 
+	/** Picks a random look for every slot, except the ones with your own looks in. */
+	function shuffle() {
+		const used = new Set(slots.map(idIn));
+		// Start with looks that aren't on the camera, so you always get new ones
+		const deck = choices
+			.map(look => ({look, order: Math.random() + (used.has(look.id) ? 1 : 0)}))
+			.sort((a, b) => a.order - b.order)
+			.map(({look}) => look);
+		const kept = slots.filter(isOwn);
+		const rest = slots.filter(slot => !isOwn(slot));
+
+		setPicks(new Map(rest.map(({number}, i) => [number, deck[i]!])));
+		if (rest[0] && !rest.some(({number}) => number === selected)) setSelected(rest[0].number);
+		setStatus(
+			rest.length === 0
+				? 'All your slots have your own looks in, so we left them alone.'
+				: kept.length > 0
+					? `We left ${kept.map(({number}) => `C${number}`).join(', ')} alone, because you made ${kept.length === 1 ? 'that look' : 'those looks'} yourself.`
+					: '',
+		);
+	}
+
 	const shownSlots: readonly Slot[] = connected ? slots : unknownSlots;
 	const current = shownSlots.find(({number}) => number === selected) ?? shownSlots[0]!;
 	const picked = picks.get(selected);
 	const lookId = picked ? picked.id : idIn(current);
 	const recipe = recipes.find(({id}) => id === lookId);
-	const replaced = slots.filter(({number, name}) => name !== '' && picks.has(number));
+	const replaced = slots.filter(slot => isOwn(slot) && picks.has(slot.number));
 
 	return (
 		<Layout wide>
@@ -470,6 +497,9 @@ export default function FujiPage() {
 									: picks.size === 0
 										? 'Nothing to save yet'
 										: `Save ${picks.size === 1 ? '1 change' : `${picks.size} changes`} to camera`}
+							</PillButton>
+							<PillButton onClick={shuffle} disabled={working}>
+								Shuffle
 							</PillButton>
 							<PillButton onClick={() => void disconnect()} disabled={working}>
 								Disconnect
