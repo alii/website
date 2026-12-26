@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import type {ReactNode} from 'react';
+import {ExternalLink} from '../components/external-link';
 import {clicks, type Click} from './sounds';
 
 // The padding around the label is part of the button, so there are no dead spots between them
@@ -12,6 +13,21 @@ export function pill(solid = false) {
 		solid
 			? 'border-amber-400 bg-amber-400 font-semibold text-black group-enabled:group-hover:border-amber-300 group-enabled:group-hover:bg-amber-300'
 			: 'border-neutral-600 bg-neutral-800 text-neutral-100 group-hover:border-neutral-400',
+	);
+}
+
+/** Looks like a button, but goes to another site. */
+export function PillLink({
+	href,
+	children,
+}: {
+	readonly href: `https://${string}`;
+	readonly children: ReactNode;
+}) {
+	return (
+		<ExternalLink href={href} className={clsx(pillButton, 'no-underline!')}>
+			<span className={pill()}>{children} &#8599;</span>
+		</ExternalLink>
 	);
 }
 

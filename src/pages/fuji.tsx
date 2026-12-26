@@ -6,7 +6,7 @@ import {ExternalLink} from '../components/external-link';
 import {fromBackup, toBackup} from '../fuji/backup';
 import {Camera, type Slot} from '../fuji/camera';
 import {Modal} from '../fuji/modal';
-import {PillButton, PillFile} from '../fuji/pill';
+import {PillButton, PillFile, PillLink} from '../fuji/pill';
 import {CameraProblem, type ProblemKind} from '../fuji/ptp';
 import {choices, groups, recipes, recognise, type Choice} from '../fuji/recipes';
 import {search} from '../fuji/search';
@@ -668,19 +668,19 @@ export default function FujiPage() {
 												</div>
 											))}
 										</dl>
-										<p className="px-3 py-2.5">
-											<ExternalLink href={recipe.source}>More photos on Fuji X Weekly</ExternalLink>
-										</p>
 									</div>
 								)}
 								<div className="tiny:w-[44%] tiny:flex-col tiny:items-start tiny:justify-center tiny:py-0 tiny:pr-2 tiny:pl-1 flex shrink-0 items-center px-4 py-2 leading-tight">
 									<div className="tiny:w-full tiny:flex-none min-w-0 flex-1">
 										<h2 className="truncate text-[16px] font-bold text-white">{recipe.title}</h2>
-										<p className={clsx(muted, 'truncate text-[13px]')}>{recipe.use}</p>
+										<p className={clsx(muted, 'tiny:hidden truncate text-[13px]')}>{recipe.use}</p>
 									</div>
-									<PillButton click="dial" onClick={() => setShowSettings(!showSettings)}>
-										{showSettings ? 'Hide settings' : 'Settings'}
-									</PillButton>
+									<div className="tiny:shrink tiny:flex-wrap flex shrink-0">
+										<PillButton click="dial" onClick={() => setShowSettings(!showSettings)}>
+											{showSettings ? 'Hide settings' : 'Settings'}
+										</PillButton>
+										<PillLink href={recipe.source}>Fuji X Weekly</PillLink>
+									</div>
 								</div>
 							</>
 						) : (
@@ -690,11 +690,14 @@ export default function FujiPage() {
 										? `C${current.number} has your own look, ${current.name}`
 										: `Pick a look for C${current.number}`}
 								</h2>
-								<p className={clsx(muted, 'tiny:mt-1 tiny:text-[13px] mt-2 text-[15px]')}>
+								<p className={clsx(muted, 'tiny:hidden mt-2 text-[15px]')}>
 									{connected
 										? 'Tap any look to try it here. Nothing changes on your camera until you save.'
 										: 'Your camera has seven slots for looks. Tap a slot, then tap a look to try it.'}
 								</p>
+								<div className="tiny:pt-1 pt-3 pl-2">
+									<PillLink href="https://fujixweekly.com">Recipes by Fuji X Weekly</PillLink>
+								</div>
 							</div>
 						)}
 						{saving && <SavingToast saving={saving} model={model} onGone={hideSaving} />}
