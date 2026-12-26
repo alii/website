@@ -1,0 +1,34 @@
+/* Justified posts. justify.ts marks everywhere a line might end with `data-end`, and text that needs squeezing
+ * or stretching with `data-fit`. The CSS in justify-css.ts uses the ones for the current font and screen. */
+
+article:has(> .prose) {
+	container: column / inline-size;
+}
+
+article > .prose {
+	container: post / inline-size;
+}
+
+/* a line end that isn't at a space */
+.justified .inside-word {
+	display: none;
+}
+
+.justified [data-end] {
+	margin-left: calc(var(--hang, 0em) * -1);
+}
+
+.justified .hyphen {
+	margin-left: 0;
+}
+
+.justified .hyphen::before {
+	/* the part after the slash is what gets read aloud */
+	content: '-' / '';
+	margin-right: calc(var(--hang, 0em) * -1);
+}
+
+/* don't stretch the spaces in code, in browsers that know how */
+.justified code {
+	text-justify: none;
+}
