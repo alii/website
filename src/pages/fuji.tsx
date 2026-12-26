@@ -10,6 +10,7 @@ import {Modal} from '../fuji/modal';
 import {PillButton, PillFile} from '../fuji/pill';
 import {CameraProblem, type ProblemKind} from '../fuji/ptp';
 import {choices, groups, recipes, recognise, type Choice} from '../fuji/recipes';
+import {search} from '../fuji/search';
 import {describe, encode, filmName} from '../fuji/settings';
 import {clicks, sound} from '../fuji/sounds';
 import {SavingToast, type Saving} from '../fuji/toast';
@@ -287,6 +288,14 @@ export default function FujiPage() {
 	const [problem, setProblem] = useState<{kind: ProblemKind; message: string} | null>(null);
 	const [status, setStatus] = useState('');
 	const [group, setGroup] = useState<(typeof tabs)[number]>('All');
+	const [query, setQuery] = useState('');
+	const looks = useRef<HTMLUListElement>(null);
+	// A search goes through every look, whichever tab they were on
+	const searching = query.trim() !== '';
+	const tab = searching ? 'All' : group;
+	const shownLooks = searching
+		? search(query)
+		: recipes.filter(recipe => tab === 'All' || recipe.group === tab);
 	const [open, setOpen] = useState<'about' | 'replace' | null>(null);
 	const [saving, setSaving] = useState<Saving | null>(null);
 	const hideSaving = useCallback(() => setSaving(null), []);
@@ -735,10 +744,25 @@ export default function FujiPage() {
 					aria-label="Looks"
 					className="flex min-h-0 shrink-0 flex-col border-neutral-800 bg-neutral-900 max-md:h-[246px] max-md:border-t md:w-[300px] md:border-l xl:w-[380px]"
 				>
-					<div className="flex shrink-0 items-center justify-between pt-1.5 pr-1 pl-3">
-						<h2 className="text-[15px] leading-tight font-bold text-white">
+					<div className="flex shrink-0 items-center pt-1.5 pr-1 pl-3 md:flex-wrap">
+						<h2 className="shrink-0 text-[15px] leading-tight font-bold text-white md:flex-1">
 							Looks for C{current.number}
 						</h2>
+						<label className="min-w-0 flex-1 cursor-text px-2 py-1 md:order-last md:flex-none md:basis-full md:pr-2 md:pl-0">
+							<input
+								type="search"
+								aria-label="Search looks"
+								placeholder="Search looks"
+								autoComplete="off"
+								spellCheck={false}
+								value={query}
+								onChange={event => {
+									setQuery(event.target.value);
+									looks.current?.scrollTo(0, 0);
+								}}
+								className="block w-full rounded-[3px] border border-neutral-600 bg-black px-2.5 py-1.5 text-[16px] leading-tight text-white outline-offset-2 outline-white placeholder:text-neutral-400 hover:border-neutral-400 focus-visible:outline-2 md:text-[14px]"
+							/>
+						</label>
 						<PillButton click="dial" onClick={() => pick(null)} disabled={!picked || working}>
 							Undo
 						</PillButton>
@@ -752,15 +776,18 @@ export default function FujiPage() {
 							<button
 								key={name}
 								type="button"
-								aria-pressed={name === group}
-								{...clicks('dial', () => setGroup(name))}
+								aria-pressed={name === tab}
+								{...clicks('dial', () => {
+									setGroup(name);
+									setQuery('');
+								})}
 								className={clsx(row, 'flex-auto cursor-pointer px-1 text-center')}
 							>
 								<span
 									className={clsx(
 										focusRing,
 										'-mb-px block border-b-2 py-2 text-[14px] leading-tight',
-										name === group
+										name === tab
 											? 'border-amber-400 text-white'
 											: 'border-transparent text-neutral-400 group-hover:text-white',
 									)}
@@ -770,26 +797,33 @@ export default function FujiPage() {
 							</button>
 						))}
 					</div>
+					{shownLooks.length === 0 && (
+						<p className={clsx(muted, 'px-3 pt-4 text-[14px] leading-snug text-pretty')}>
+							Nothing matches that. Try a film like Portra, or something like beaches or night.
+						</p>
+					)}
 					<ul
-						key={group}
-						aria-label={group}
+						ref={looks}
+						key={tab}
+						aria-label={searching ? 'Search results' : tab}
 						className="grid min-h-0 flex-1 list-none content-start overflow-auto p-2 max-md:auto-cols-[104px] max-md:grid-flow-col md:grid-cols-2 xl:grid-cols-3"
 					>
-						{recipes.map((recipe, i) =>
-							group === 'All' || recipe.group === group ? (
-								<li key={recipe.id} className="min-w-0">
-									<LookTile
-										picture={thumbnail(recipe.id)}
-										title={recipe.title}
-										note={recipe.use}
-										active={recipe.id === lookId}
-										disabled={working}
-										onClick={() => pick(choices[i]!)}
-									/>
-								</li>
-							) : null,
-						)}
+						{shownLooks.map(recipe => (
+							<li key={recipe.id} className="min-w-0">
+								<LookTile
+									picture={thumbnail(recipe.id)}
+									title={recipe.title}
+									note={recipe.use}
+									active={recipe.id === lookId}
+									disabled={working}
+									onClick={() => pick(choices[recipes.indexOf(recipe)]!)}
+								/>
+							</li>
+						))}
 					</ul>
+					<p role="status" className="sr-only">
+						{searching && `${shownLooks.length} found`}
+					</p>
 				</section>
 			</main>
 
