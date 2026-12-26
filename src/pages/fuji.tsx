@@ -199,7 +199,6 @@ export default function FujiPage() {
 	);
 
 	const camera = useRef<Camera | null>(null);
-	const savedBackup = useRef(false);
 	const [model, setModel] = useState('');
 	const [phase, setPhase] = useState<Phase>({at: 'idle'});
 	const [slots, setSlots] = useState<readonly Slot[]>([]);
@@ -218,7 +217,6 @@ export default function FujiPage() {
 
 	function forget() {
 		camera.current = null;
-		savedBackup.current = false;
 		setSlots([]);
 		setPicks(new Map());
 		setPhase({at: 'idle'});
@@ -299,7 +297,6 @@ export default function FujiPage() {
 		link.download = `${model.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-slots.json`;
 		link.click();
 		setTimeout(() => URL.revokeObjectURL(url), 10_000);
-		savedBackup.current = true;
 	}
 
 	async function openBackup(file: File) {
@@ -309,7 +306,8 @@ export default function FujiPage() {
 			setStatus('That file isn’t a backup from this page.');
 			return;
 		}
-		if (backup.model !== model) {
+		// Older backups have the camera's USB name instead of its model
+		if (backup.model !== model && backup.model !== camera.current?.device.productName) {
 			setStatus(`That backup is from a different camera (${backup.model}).`);
 			return;
 		}
@@ -332,7 +330,6 @@ export default function FujiPage() {
 		const open = camera.current;
 		if (!open) return;
 		setProblem(null);
-		if (!savedBackup.current) downloadBackup();
 
 		let done = 0;
 		try {
@@ -346,7 +343,7 @@ export default function FujiPage() {
 			}
 			setPhase({at: 'ready'});
 			setStatus(
-				`Saved and checked ${done === 1 ? '1 slot' : `${done} slots`}. Disconnect, then press Q on the camera to try them.`,
+				`Saved and checked ${done === 1 ? '1 slot' : `${done} slots`}. You can unplug the camera now, then press Q on it to try them.`,
 			);
 		} catch (error) {
 			setStatus('');
@@ -535,8 +532,9 @@ export default function FujiPage() {
 					<Note variant="warning" title="Check before you save">
 						<p>
 							This replaces {replaced.map(({number, name}) => `${name} in C${number}`).join(', ')}.
-							You&apos;ll get a backup file first.
+							Do you want to download a backup first, so you can put it back later?
 						</p>
+						<PillButton onClick={downloadBackup}>Download a backup</PillButton>
 					</Note>
 				)}
 				{problem && <Problem {...problem} />}

@@ -11,6 +11,7 @@ const COMMAND = 1;
 const DATA = 2;
 const RESPONSE = 3;
 
+const GET_DEVICE_INFO = 0x1001;
 const OPEN_SESSION = 0x1002;
 const CLOSE_SESSION = 0x1003;
 const GET_OBJECT_HANDLES = 0x1007;
@@ -51,6 +52,27 @@ function packet(type: number, code: number, id: number, body: Uint8Array) {
 	view.setUint32(8, id, true);
 	bytes.set(body, 12);
 	return bytes;
+}
+
+/** Finds the model in what the camera says about itself, after some lists we don't need. */
+function modelIn(info: Uint8Array<ArrayBuffer>): string | null {
+	const view = new DataView(info.buffer, info.byteOffset, info.byteLength);
+	try {
+		let at = 8;
+		const text = () => {
+			const length = view.getUint8(at) * 2;
+			const bytes = info.subarray(at + 1, at + 1 + length);
+			at += 1 + length;
+			return new TextDecoder('utf-16le').decode(bytes).replace(/\0.*$/, '');
+		};
+		text(); // Vendor extensions
+		at += 2;
+		for (let list = 0; list < 5; list++) at += 4 + view.getUint32(at, true) * 2;
+		text(); // Manufacturer
+		return text() || null;
+	} catch {
+		return null;
+	}
 }
 
 export class Ptp {
@@ -106,6 +128,12 @@ export class Ptp {
 	async close() {
 		await this.#run(CLOSE_SESSION).catch(() => {});
 		await this.device.close().catch(() => {});
+	}
+
+	/** The camera's own name, like X100VI. Its USB name can just be "USB PTP Camera". */
+	async model(): Promise<string> {
+		const {code, data} = await this.#run(GET_DEVICE_INFO);
+		return (code === OK ? modelIn(data) : null) ?? this.device.productName ?? 'Fujifilm camera';
 	}
 
 	async get(prop: number): Promise<{code: number; data: Uint8Array<ArrayBuffer>}> {

@@ -80,11 +80,8 @@ export class Camera {
 	private constructor(
 		private readonly ptp: Ptp,
 		private readonly firstSlot: number,
+		readonly model: string,
 	) {}
-
-	get model() {
-		return this.ptp.device.productName ?? 'Fujifilm camera';
-	}
 
 	get device() {
 		return this.ptp.device;
@@ -97,7 +94,7 @@ export class Camera {
 			await ptp.close();
 			throw new CameraProblem('usb-mode', 'The camera is hiding its custom slots.');
 		}
-		return new Camera(ptp, fromU16(slot.data));
+		return new Camera(ptp, fromU16(slot.data), await ptp.model());
 	}
 
 	async close() {
