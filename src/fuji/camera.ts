@@ -1,3 +1,4 @@
+import {develops, patchProfile, rawInfo, rawModel} from './develop';
 import {CameraProblem, NOT_SUPPORTED, OK, Ptp} from './ptp';
 import {isBlackAndWhite, prop, whiteBalances, type Settings} from './settings';
 
@@ -89,8 +90,8 @@ export class Camera {
 		return this.ptp.device;
 	}
 
-	static async connect(usb: USB): Promise<Camera> {
-		const ptp = await Ptp.connect(usb);
+	static async connect(usb: USB, onBusy: () => void): Promise<Camera> {
+		const ptp = await Ptp.connect(usb, onBusy);
 		const slot = await ptp.get(prop.slot);
 		if (slot.code !== OK || slot.data.length < 2) {
 			await ptp.close();
@@ -151,6 +152,65 @@ export class Camera {
 			throw new CameraProblem('refused', `C${number} didn’t save everything (${codes}).`);
 		}
 		return saved;
+	}
+
+	/**
+	 * Has the camera develop a raw photo in each look, the way it would have taken it. This
+	 * doesn't touch the custom slots. Says true if the photo was shot without enough dynamic
+	 * range for the look, in which case we use as much as there is.
+	 */
+	async develop(
+		photo: Uint8Array,
+		looks: readonly (readonly [id: string, settings: Settings | null])[],
+		onPicture: (id: string, picture: Blob) => void,
+	): Promise<boolean> {
+		const model = rawModel(photo);
+		if (model === null) {
+			throw new CameraProblem('photo', 'That isn’t a Fujifilm raw photo.');
+		}
+		if (model !== this.model) {
+			throw new CameraProblem(
+				'photo',
+				`That photo is from ${model || 'another camera'}. Your ${this.model} can only develop its own.`,
+			);
+		}
+		if (!(await this.ptp.sendRaw(rawInfo(photo.length), photo))) {
+			throw new CameraProblem('photo', 'The camera wouldn’t take that photo.');
+		}
+		const shot = await this.ptp.get(develops.profile);
+		if (shot.code !== OK) throw new CameraProblem('photo', 'The camera couldn’t read that photo.');
+
+		let limited = false;
+		for (const [id, settings] of looks) {
+			const patched = settings ? patchProfile(shot.data, settings) : null;
+			limited ||= patched?.limited ?? false;
+			onPicture(id, await this.#developOne(patched?.profile ?? shot.data));
+		}
+		return limited;
+	}
+
+	async #developOne(profile: Uint8Array): Promise<Blob> {
+		if ((await this.ptp.set(develops.profile, profile)) !== OK) {
+			throw new CameraProblem('photo', 'The camera wouldn’t develop that photo.');
+		}
+		const before = new Set(await this.ptp.listObjects());
+		if ((await this.ptp.set(develops.start, toU16(0))) !== OK) {
+			throw new CameraProblem('photo', 'The camera wouldn’t develop that photo.');
+		}
+
+		for (let tries = 0; tries < 100; tries++) {
+			await pause(300);
+			const made = (await this.ptp.listObjects()).find(handle => !before.has(handle));
+			if (made === undefined) continue;
+			const {code, data} = await this.ptp.getObject(made);
+			if (code !== OK) break;
+			await this.ptp.deleteObject(made);
+			return new Blob([data], {type: 'image/jpeg'});
+		}
+		throw new CameraProblem(
+			'photo',
+			'The camera got stuck developing that photo. Turn it off and on before you try again.',
+		);
 	}
 
 	async #mustSelect(number: number) {

@@ -1,58 +1,106 @@
 import clsx from 'clsx';
 import Head from 'next/head';
-import {useEffect, useRef, useState, useSyncExternalStore, type ReactNode} from 'react';
+import Image from 'next/image';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ExternalLink} from '../components/external-link';
 import {Layout} from '../components/layout';
 import {Note} from '../components/note';
 import {fromBackup, toBackup} from '../fuji/backup';
 import {Camera, type Slot} from '../fuji/camera';
+import {PillButton, PillFile} from '../fuji/pill';
 import {CameraProblem, type ProblemKind} from '../fuji/ptp';
-import {recipes} from '../fuji/recipes';
-import {describe, encode, filmName, type Settings} from '../fuji/settings';
-import {boxHd, muted, pageTitle, row, rowLabel} from '../ui';
+import {choices, recipes, recognise, type Choice} from '../fuji/recipes';
+import {describe, encode, filmName} from '../fuji/settings';
+import {Viewer} from '../fuji/viewer';
+import {boxHd, muted, pageTitle} from '../ui';
 
-interface Choice {
-	readonly name: string;
-	readonly title: string;
-	readonly settings: Settings;
+const AS_SHOT = 'as-shot';
+
+/** Pictures the camera made from your own photo. Until there are some, we show the example. */
+type Pictures = ReadonlyMap<string, string>;
+
+type Phase =
+	| {readonly at: 'idle'}
+	| {readonly at: 'connecting'; readonly busy: boolean}
+	| {readonly at: 'ready'}
+	| {readonly at: 'writing'; readonly slot: number}
+	| {readonly at: 'developing'};
+
+const never = () => () => {};
+
+/** What we show before there's a camera. */
+const unknownSlots: readonly Slot[] = Array.from({length: 7}, (_, i) => ({
+	number: i + 1,
+	name: '',
+	settings: new Map(),
+}));
+
+/** Which of our looks is in a slot, if any. */
+function idIn(slot: Slot) {
+	return slot.name === '' ? null : (recognise(slot.settings)?.id ?? null);
 }
 
-const library = new Map<string, Choice>(
-	recipes.map(({id, name, title, look}) => [id, {name, title, settings: encode(look)}]),
-);
-
-const button = clsx(
-	row,
-	'cursor-pointer py-2 pr-4 text-orange-800 disabled:cursor-default disabled:opacity-40 dark:text-orange-300',
-);
-const buttonLabel = clsx(rowLabel, 'underline underline-offset-2 group-hover:no-underline');
-
-function Button({
-	onClick,
+/** One picture you can pick, with its name underneath. */
+function Tile({
+	picture,
+	blank,
+	title,
+	note,
+	corner,
+	active,
+	dashed,
+	pulse,
 	disabled,
-	children,
+	onClick,
 }: {
+	/** Without one we show the blank text instead. */
+	readonly picture: string | null;
+	readonly blank: string;
+	readonly title: string;
+	readonly note?: string | undefined;
+	readonly corner?: string;
+	readonly active: boolean;
+	readonly dashed?: boolean;
+	readonly pulse?: boolean;
+	readonly disabled: boolean;
 	readonly onClick: () => void;
-	readonly disabled?: boolean;
-	readonly children: ReactNode;
 }) {
 	return (
-		<button type="button" className={button} onClick={onClick} disabled={disabled}>
-			<span className={buttonLabel}>{children}</span>
+		<button
+			type="button"
+			aria-pressed={active}
+			disabled={disabled}
+			onClick={onClick}
+			className="group block w-full cursor-pointer p-1.5 text-left outline-none disabled:cursor-default"
+		>
+			<span
+				className={clsx(
+					'relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border p-2 text-center text-[14px] leading-snug outline-offset-2 outline-orange-700 group-focus-visible:outline-2 dark:outline-orange-300',
+					active
+						? 'border-transparent outline-3'
+						: 'border-stone-300 group-enabled:group-hover:border-stone-600 dark:border-stone-700 dark:group-enabled:group-hover:border-stone-300',
+					dashed && 'border-dashed',
+					pulse && 'motion-safe:animate-pulse',
+				)}
+			>
+				{picture ? (
+					<Image unoptimized src={picture} alt="" fill className="object-cover" />
+				) : (
+					<span className={muted}>{blank}</span>
+				)}
+				{corner && (
+					<span className="absolute top-1.5 left-1.5 rounded bg-black/65 px-2 py-1 leading-none font-bold text-white">
+						{corner}
+					</span>
+				)}
+			</span>
+			<span className="mt-1.5 block truncate text-[14px] leading-snug">{title}</span>
+			{note !== undefined && (
+				<span className={clsx(muted, 'block min-h-[1.4em] truncate text-[13px] leading-snug')}>
+					{note}
+				</span>
+			)}
 		</button>
-	);
-}
-
-function LookDetails({settings}: {readonly settings: Settings}) {
-	return (
-		<dl className="grid grid-cols-[auto_1fr] gap-x-4 pb-3 text-[14px] leading-normal">
-			{describe(settings).map(([name, value]) => (
-				<div key={name} className="contents">
-					<dt className={muted}>{name}</dt>
-					<dd>{value}</dd>
-				</div>
-			))}
-		</dl>
 	);
 }
 
@@ -71,35 +119,71 @@ function UsbModeSteps() {
 	);
 }
 
+// It ignores a plain killall
+const letGo = 'killall -9 ptpcamerad';
+const whoHasIt = 'ioreg -lrn "USB PTP Camera" | grep UsbExclusiveOwner';
+
+function Command({children}: {readonly children: string}) {
+	const [copied, setCopied] = useState(false);
+
+	return (
+		<div className="flex flex-wrap items-center">
+			<code className="py-1 pr-3 text-[14px] leading-normal wrap-anywhere">{children}</code>
+			<PillButton
+				onClick={() =>
+					void navigator.clipboard.writeText(children).then(
+						() => setCopied(true),
+						() => {},
+					)
+				}
+			>
+				{copied ? 'Copied' : 'Copy'}
+			</PillButton>
+		</div>
+	);
+}
+
+/** Shows while another app has the camera and we're trying to get it. */
+function Busy() {
+	const mac = /Mac/.test(navigator.userAgent);
+
+	return (
+		<div role="alert" className="max-w-[650px]">
+			<Note variant="info" title="Waiting for the camera">
+				{mac ? (
+					<>
+						<p>
+							Your Mac grabs cameras for itself. Paste this into Terminal to make it let go.
+							We&apos;ll connect by ourselves as soon as it does.
+						</p>
+						<Command>{letGo}</Command>
+						<p>If we&apos;re still waiting after that, this tells you which app has it:</p>
+						<Command>{whoHasIt}</Command>
+					</>
+				) : (
+					<p>
+						Another app is using the camera. Close it, and we&apos;ll connect by ourselves as soon
+						as it lets go.
+					</p>
+				)}
+			</Note>
+		</div>
+	);
+}
+
 function Problem({kind, message}: {readonly kind: ProblemKind; readonly message: string}) {
 	return (
 		<div role="alert">
 			<Note variant="warning" title="That didn’t work">
 				<p>{message}</p>
 				{kind === 'usb-mode' && <UsbModeSteps />}
-				{kind === 'busy' && (
-					<>
-						<p>
-							Close anything else that uses the camera, like Photos or X RAW Studio. On a Mac, the
-							system also grabs cameras for itself. Paste this into Terminal to make it let go, then
-							connect again straight away:
-						</p>
-						<pre className="overflow-x-auto py-1">killall ptpcamerad</pre>
-					</>
-				)}
+				{kind === 'busy' && <p>Close it, then connect again.</p>}
+				{kind === 'photo' && <p>You can pick another photo, or use the example.</p>}
 				{kind === 'lost' && <p>Turn the camera off and on, check the cable and connect again.</p>}
 			</Note>
 		</div>
 	);
 }
-
-type Phase =
-	| {readonly at: 'idle'}
-	| {readonly at: 'connecting'}
-	| {readonly at: 'ready'}
-	| {readonly at: 'writing'; readonly slot: number};
-
-const never = () => () => {};
 
 export default function FujiPage() {
 	// null while rendering on the server, where we can't know
@@ -115,10 +199,17 @@ export default function FujiPage() {
 	const [phase, setPhase] = useState<Phase>({at: 'idle'});
 	const [slots, setSlots] = useState<readonly Slot[]>([]);
 	const [picks, setPicks] = useState<ReadonlyMap<number, Choice>>(new Map());
+	const [selected, setSelected] = useState(1);
+	const [own, setOwn] = useState<Pictures>(new Map());
+	const [limited, setLimited] = useState(false);
 	const [problem, setProblem] = useState<{kind: ProblemKind; message: string} | null>(null);
 	const [status, setStatus] = useState('');
 
-	const connected = phase.at === 'ready' || phase.at === 'writing';
+	const connected = phase.at !== 'idle' && phase.at !== 'connecting';
+	const working = phase.at === 'writing' || phase.at === 'developing';
+
+	const picture = (id: string) => own.get(id) ?? `/fuji/${id}.webp`;
+	const thumbnail = (id: string) => own.get(id) ?? `/fuji/${id}-small.webp`;
 
 	function forget() {
 		camera.current = null;
@@ -148,11 +239,13 @@ export default function FujiPage() {
 	}, []);
 
 	useEffect(() => {
-		if (phase.at !== 'writing') return;
+		if (!working) return;
 		const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 		addEventListener('beforeunload', warn);
 		return () => removeEventListener('beforeunload', warn);
-	}, [phase.at]);
+	}, [working]);
+
+	useEffect(() => () => own.forEach(url => URL.revokeObjectURL(url)), [own]);
 
 	function fail(error: unknown) {
 		if (!(error instanceof CameraProblem)) console.error(error);
@@ -167,14 +260,18 @@ export default function FujiPage() {
 	async function connect() {
 		setProblem(null);
 		setStatus('');
-		setPhase({at: 'connecting'});
+		setPhase({at: 'connecting', busy: false});
 		let opened: Camera | null = null;
 		try {
-			opened = await Camera.connect(navigator.usb!);
+			opened = await Camera.connect(navigator.usb!, () => setPhase({at: 'connecting', busy: true}));
 			const found = await opened.readAll();
 			camera.current = opened;
 			setModel(opened.model);
 			setSlots(found);
+
+			setPicks(before => new Map([...before].filter(([n]) => n <= found.length)));
+			const empty = found.find(({name}) => name === '')?.number ?? 1;
+			setSelected(now => (picks.size > 0 && now <= found.length ? now : empty));
 			setPhase({at: 'ready'});
 		} catch (error) {
 			await opened?.close();
@@ -219,11 +316,11 @@ export default function FujiPage() {
 			new Map(
 				full.map(({number, name, settings}) => [
 					number,
-					{name, title: `${name} (from your backup)`, settings},
+					{id: recognise(settings)?.id ?? null, name, title: name, settings},
 				]),
 			),
 		);
-		setStatus('Your backup is picked below. Nothing changes until you save.');
+		setStatus('Your backup is back in the slots above. Nothing changes until you save.');
 	}
 
 	async function save() {
@@ -258,195 +355,267 @@ export default function FujiPage() {
 		}
 	}
 
-	function pick(number: number, id: string) {
+	async function develop(file: File) {
+		const open = camera.current;
+		if (!open) return;
+		setProblem(null);
+		setPhase({at: 'developing'});
+		setStatus('Sending your photo to the camera.');
+
+		const made = new Map<string, string>();
+		try {
+			const wanted = [
+				[AS_SHOT, null] as const,
+				...choices.map(({id, settings}) => [id, settings] as const),
+			];
+			const photo = new Uint8Array(await file.arrayBuffer());
+			const short = await open.develop(photo, wanted, (id, blob) => {
+				made.set(id, URL.createObjectURL(blob));
+				setStatus(`Your camera has made ${made.size} of ${wanted.length} pictures.`);
+			});
+			setOwn(made);
+			setLimited(short);
+			setStatus('These pictures are your photo now.');
+			setPhase({at: 'ready'});
+		} catch (error) {
+			made.forEach(url => URL.revokeObjectURL(url));
+			setStatus('');
+			if (fail(error) === 'lost') forget();
+			else setPhase({at: 'ready'});
+		}
+	}
+
+	function pick(look: Choice | null) {
+		setStatus('');
 		setPicks(before => {
 			const next = new Map(before);
-			const choice = library.get(id);
-			if (choice) next.set(number, choice);
-			else if (id === '') next.delete(number);
+			// Picking what's already there isn't a change
+			if (look && look.id !== idIn(current)) next.set(selected, look);
+			else next.delete(selected);
 			return next;
 		});
 	}
 
-	const picked = (number: number) => {
-		const choice = picks.get(number);
-		if (!choice) return '';
-		return [...library].find(([, other]) => other === choice)?.[0] ?? 'backup';
-	};
-
+	const shownSlots: readonly Slot[] = connected ? slots : unknownSlots;
+	const current = shownSlots.find(({number}) => number === selected) ?? shownSlots[0]!;
+	const picked = picks.get(selected);
+	const lookId = picked ? picked.id : idIn(current);
+	const recipe = recipes.find(({id}) => id === lookId);
 	const replaced = slots.filter(({number, name}) => name !== '' && picks.has(number));
 
 	return (
-		<Layout>
+		<Layout wide>
 			<Head>
 				<title>Fuji recipes</title>
 				<meta
 					name="description"
-					content="Put film recipes on your Fujifilm camera from your browser, over USB."
+					content="See film looks on a real photo, then put them on your Fujifilm camera over USB."
 				/>
 			</Head>
 
-			<h1 className={`mb-4 ${pageTitle}`}>Fuji recipes</h1>
-
-			<div className="space-y-4 text-pretty">
+			<header className="mb-6 max-w-[650px] text-pretty">
+				<h1 className={`mb-2 ${pageTitle}`}>Fuji recipes</h1>
 				<p>
-					Plug in your Fujifilm camera and put new film looks in its custom slots, C1 to C7. It all
-					happens between your browser and the camera, so nothing is uploaded.
+					Your Fujifilm camera has seven slots for film looks. Tap a slot, pick a look for it, then
+					save them to your camera.
 				</p>
-				<p className={muted}>
-					I made this for my X100VI and haven&apos;t tried any other camera. It isn&apos;t made by
-					Fujifilm, so use it at your own risk.
-				</p>
-			</div>
+			</header>
 
-			<section className="mt-12">
-				<h2 className={boxHd}>your camera</h2>
+			{supported === false && (
+				<Note variant="info" title="Try another browser">
+					<p>
+						This browser can&apos;t talk to USB devices, so you can look around but not save. Use
+						Chrome, Edge or another Chromium browser on a computer or an Android phone.
+					</p>
+				</Note>
+			)}
 
-				{supported === false && (
-					<Note variant="info" title="Try another browser">
+			<section aria-label="Slots">
+				<ul className="-mx-1.5 grid list-none grid-cols-4 p-0 lg:grid-cols-7">
+					{shownSlots.map(slot => {
+						const change = picks.get(slot.number);
+						const id = change ? change.id : idIn(slot);
+						const empty = !change && slot.name === '';
+						return (
+							<li key={slot.number}>
+								<Tile
+									corner={`C${slot.number}`}
+									picture={id ? thumbnail(id) : null}
+									blank={
+										empty
+											? connected
+												? 'Empty'
+												: 'Pick a look'
+											: filmName((change ?? slot).settings)
+									}
+									title={change?.title ?? (slot.name || '\u00a0')}
+									note={change ? 'Not saved yet' : ''}
+									active={slot.number === current.number}
+									dashed={empty}
+									pulse={phase.at === 'writing' && phase.slot === slot.number}
+									disabled={working}
+									onClick={() => setSelected(slot.number)}
+								/>
+							</li>
+						);
+					})}
+				</ul>
+
+				<div className="mt-3 flex flex-wrap items-center">
+					{connected ? (
+						<>
+							<PillButton solid onClick={() => void save()} disabled={picks.size === 0 || working}>
+								{phase.at === 'writing'
+									? `Saving C${phase.slot}…`
+									: picks.size === 0
+										? 'Nothing to save yet'
+										: `Save ${picks.size === 1 ? '1 change' : `${picks.size} changes`} to camera`}
+							</PillButton>
+							<PillButton onClick={() => void disconnect()} disabled={working}>
+								Disconnect
+							</PillButton>
+						</>
+					) : (
+						<PillButton
+							solid
+							onClick={() => void connect()}
+							disabled={!supported || phase.at !== 'idle'}
+						>
+							{phase.at !== 'connecting'
+								? 'Connect camera'
+								: phase.busy
+									? 'Waiting for the camera…'
+									: 'Reading your camera…'}
+						</PillButton>
+					)}
+					<p role="status" className="py-1 text-[15px] leading-normal">
+						{status}
+					</p>
+				</div>
+
+				{!connected && supported !== false && (
+					<p className={clsx(muted, 'mt-1 max-w-[650px] text-[14px] leading-normal text-pretty')}>
+						Before you connect, set the camera&apos;s <b>Connection mode</b> to{' '}
+						<b>USB RAW conv./backup restore</b>. It&apos;s in the spanner menu, under{' '}
+						<b>Network/USB setting</b>.
+					</p>
+				)}
+				{phase.at === 'connecting' && phase.busy && <Busy />}
+				{replaced.length > 0 && phase.at === 'ready' && (
+					<Note variant="warning" title="Check before you save">
 						<p>
-							This browser can&apos;t talk to USB devices. Chrome, Edge and other Chromium browsers
-							can, on a computer or an Android phone.
+							This replaces {replaced.map(({number, name}) => `${name} in C${number}`).join(', ')}.
+							You&apos;ll get a backup file first.
 						</p>
 					</Note>
 				)}
-
-				{!connected && supported !== false && (
-					<>
-						<p>
-							First, set the camera&apos;s <b>Connection mode</b> to{' '}
-							<b>USB RAW conv./backup restore</b>. It&apos;s in the spanner menu, under{' '}
-							<b>Network/USB setting</b>.
-						</p>
-						<Button onClick={() => void connect()} disabled={!supported || phase.at !== 'idle'}>
-							{phase.at === 'connecting' ? 'Reading your camera…' : 'Connect camera'}
-						</Button>
-					</>
-				)}
-
-				{connected && (
-					<>
-						<p className="mb-2">Your {model} is connected. Pick a look for any slot.</p>
-
-						<ul className="list-none p-0">
-							{slots.map(slot => (
-								<li key={slot.number}>
-									<label className="group grid cursor-pointer grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)] items-center">
-										<span className={muted}>C{slot.number}</span>
-										<span className="truncate pr-3">
-											{slot.name || <span className={muted}>Empty</span>}
-											{slot.name && (
-												<span className={clsx(muted, 'max-sm:hidden')}>
-													{' '}
-													&middot; {filmName(slot.settings)}
-												</span>
-											)}
-										</span>
-										<select
-											className="w-full cursor-pointer truncate border-0 bg-transparent py-2 text-[16px] text-orange-800 outline-offset-[-4px] outline-current group-hover:underline focus-visible:outline-[1.5px] disabled:opacity-40 dark:text-orange-300 [&_option]:text-stone-900"
-											value={picked(slot.number)}
-											disabled={phase.at === 'writing'}
-											onChange={event => pick(slot.number, event.target.value)}
-											aria-label={`New look for C${slot.number}`}
-										>
-											<option value="">Keep it as it is</option>
-											{picked(slot.number) === 'backup' && (
-												<option value="backup">{picks.get(slot.number)?.title}</option>
-											)}
-											{recipes.map(({id, title}) => (
-												<option key={id} value={id}>
-													{title}
-												</option>
-											))}
-										</select>
-									</label>
-								</li>
-							))}
-						</ul>
-
-						{replaced.length > 0 && phase.at === 'ready' && (
-							<Note variant="warning" title="Check before you save">
-								<p>
-									This replaces{' '}
-									{replaced.map(({number, name}) => `${name} in C${number}`).join(', ')}.
-								</p>
-							</Note>
-						)}
-
-						<p className={clsx(muted, 'mt-2 text-[14px]')}>
-							The first time you save, you&apos;ll also get a backup file of what was there before.
-						</p>
-
-						<div className="flex flex-wrap">
-							<Button
-								onClick={() => void save()}
-								disabled={picks.size === 0 || phase.at === 'writing'}
-							>
-								{phase.at === 'writing' ? `Saving C${phase.slot}…` : 'Save to camera'}
-							</Button>
-							<Button onClick={downloadBackup} disabled={phase.at === 'writing'}>
-								Download backup
-							</Button>
-							<label
-								className={clsx(button, phase.at === 'writing' && 'pointer-events-none opacity-40')}
-							>
-								<input
-									type="file"
-									accept="application/json,.json"
-									className="sr-only"
-									disabled={phase.at === 'writing'}
-									onChange={event => {
-										const file = event.target.files?.[0];
-										event.target.value = '';
-										if (file) void openBackup(file);
-									}}
-								/>
-								<span className={clsx(buttonLabel, 'group-has-focus-visible:outline-[1.5px]')}>
-									Open backup
-								</span>
-							</label>
-							<Button onClick={() => void disconnect()} disabled={phase.at === 'writing'}>
-								Disconnect
-							</Button>
-						</div>
-					</>
-				)}
-
-				<p role="status" className="min-h-[1.8em]">
-					{status}
-				</p>
 				{problem && <Problem {...problem} />}
 			</section>
 
-			<section className="mt-12">
-				<h2 className={boxHd}>looks</h2>
-				{recipes.map(recipe => (
-					<details key={recipe.id}>
-						<summary className="group cursor-pointer list-none py-[5px] outline-none [&::-webkit-details-marker]:hidden">
-							<span
-								className={clsx(
-									rowLabel,
-									'text-orange-800 underline decoration-orange-800/30 underline-offset-2 group-hover:decoration-orange-800 dark:text-orange-300 dark:decoration-orange-300/30 dark:group-hover:decoration-orange-300',
-								)}
-							>
-								{recipe.title}
-							</span>{' '}
-							<span className={muted}>&middot; {recipe.use}</span>
-						</summary>
-						<LookDetails settings={library.get(recipe.id)!.settings} />
-						<p className="pb-3 text-[14px]">
-							<ExternalLink href={recipe.source}>See it on Fuji X Weekly</ExternalLink>
-						</p>
-					</details>
-				))}
-			</section>
+			<div className="mt-10 grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+				<section aria-label="Looks">
+					<h2 className="mb-2 font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
+						Pick a look for C{current.number}
+					</h2>
+					<ul className="-mx-1.5 grid list-none grid-cols-3 p-0 sm:grid-cols-4 xl:grid-cols-5">
+						<li>
+							<Tile
+								picture={null}
+								blank={!connected || current.name === '' ? 'No look' : 'Keep it as it is'}
+								title={(connected && current.name) || 'Leave it alone'}
+								active={!picked && idIn(current) === null}
+								dashed
+								disabled={working}
+								onClick={() => pick(null)}
+							/>
+						</li>
+						{choices.map((look, i) => (
+							<li key={look.id}>
+								<Tile
+									picture={thumbnail(look.id)}
+									blank=""
+									title={look.title}
+									note={recipes[i]!.use}
+									active={look.id === lookId}
+									disabled={working}
+									onClick={() => pick(look)}
+								/>
+							</li>
+						))}
+					</ul>
+				</section>
 
-			<p className={clsx(muted, 'mt-12 text-[14px]')}>
-				The recipes are by <ExternalLink href="https://fujixweekly.com">Fuji X Weekly</ExternalLink>
-				. I learned how the camera stores them from{' '}
-				<ExternalLink href="https://github.com/eggricesoy/filmkit">FilmKit</ExternalLink> and{' '}
+				{recipe && (
+					<section aria-label="Close up" className="lg:sticky lg:top-6">
+						<Viewer before={picture(AS_SHOT)} after={picture(recipe.id)} title={recipe.title} />
+						<h2 className="mt-3 font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
+							{recipe.title}
+						</h2>
+						<p>{recipe.use}</p>
+						<details>
+							<summary className="group cursor-pointer py-1 text-[14px] outline-none">
+								<span className="group-hover:underline group-focus-visible:underline">
+									See the settings
+								</span>
+							</summary>
+							<dl className="grid grid-cols-[auto_1fr] gap-x-6 py-1 text-[14px] leading-relaxed">
+								{describe(encode(recipe.look)).map(([name, value]) => (
+									<div key={name} className="contents">
+										<dt className={muted}>{name}</dt>
+										<dd>{value}</dd>
+									</div>
+								))}
+							</dl>
+						</details>
+						<p className="text-[14px]">
+							<ExternalLink href={recipe.source}>See more photos on Fuji X Weekly</ExternalLink>
+						</p>
+					</section>
+				)}
+			</div>
+
+			{connected && (
+				<section className="mt-10">
+					<h2 className={boxHd}>extras</h2>
+					<div className="flex flex-wrap">
+						<PillFile accept=".raf" onFile={file => void develop(file)} disabled={working}>
+							{phase.at === 'developing' ? 'Developing…' : 'See the looks on my own raw photo'}
+						</PillFile>
+						<PillButton onClick={downloadBackup} disabled={working}>
+							Download backup
+						</PillButton>
+						<PillFile
+							accept="application/json,.json"
+							onFile={file => void openBackup(file)}
+							disabled={working}
+						>
+							Open backup
+						</PillFile>
+					</div>
+				</section>
+			)}
+
+			<p className={clsx(muted, 'mt-10 max-w-[650px] text-[14px] leading-normal text-pretty')}>
+				{own.size > 0
+					? 'Your camera made these pictures from your photo.'
+					: 'My X100VI made these pictures from one raw photo.'}{' '}
+				{(own.size === 0 || limited) &&
+					'It was shot with less dynamic range than some of the looks ask for, so your highlights may come out softer.'}
+			</p>
+			<p className={clsx(muted, 'mt-4 max-w-[650px] text-[14px] leading-normal text-pretty')}>
+				I made this for my X100VI and haven&apos;t tried any other camera. It isn&apos;t made by
+				Fujifilm, so use it at your own risk. Your photos and settings stay between your browser and
+				your camera. The recipes are by{' '}
+				<ExternalLink href="https://fujixweekly.com">Fuji X Weekly</ExternalLink>, and the example
+				photo is from <ExternalLink href="https://raw.pixls.us">raw.pixls.us</ExternalLink>. I
+				learned how the camera stores looks from{' '}
+				<ExternalLink href="https://github.com/eggricesoy/filmkit">FilmKit</ExternalLink>,{' '}
 				<ExternalLink href="https://github.com/ILFforever/fujifilm-ptp-recipes">
 					fujifilm-ptp-recipes
+				</ExternalLink>{' '}
+				and{' '}
+				<ExternalLink href="https://github.com/zgrimz/fujifilm-ptp-reference">
+					fujifilm-ptp-reference
 				</ExternalLink>
 				.
 			</p>
