@@ -9,8 +9,9 @@ import {fromBackup, toBackup} from '../fuji/backup';
 import {Camera, type Slot} from '../fuji/camera';
 import {PillButton, PillFile} from '../fuji/pill';
 import {CameraProblem, type ProblemKind} from '../fuji/ptp';
-import {choices, recipes, recognise, type Choice} from '../fuji/recipes';
+import {choices, groups, recipes, recognise, type Choice} from '../fuji/recipes';
 import {describe, encode, filmName} from '../fuji/settings';
+import {sound} from '../fuji/sounds';
 import {Viewer} from '../fuji/viewer';
 import {boxHd, muted, pageTitle} from '../ui';
 
@@ -256,7 +257,10 @@ export default function FujiPage() {
 			error instanceof CameraProblem
 				? error
 				: {kind: 'lost' as const, message: 'Something went wrong.'};
-		if (kind !== 'cancelled') setProblem({kind, message});
+		if (kind !== 'cancelled') {
+			setProblem({kind, message});
+			sound('error');
+		}
 		return kind;
 	}
 
@@ -276,6 +280,7 @@ export default function FujiPage() {
 			const empty = found.find(({name}) => name === '')?.number ?? 1;
 			setSelected(now => (picks.size > 0 && now <= found.length ? now : empty));
 			setPhase({at: 'ready'});
+			sound('success', {emphasis: 'subtle'});
 		} catch (error) {
 			await opened?.close();
 			fail(error);
@@ -339,8 +344,10 @@ export default function FujiPage() {
 				const saved = await open.write(number, name, settings);
 				setSlots(before => before.map(slot => (slot.number === number ? saved : slot)));
 				setPicks(before => new Map([...before].filter(([n]) => n !== number)));
+				sound('shutter', {emphasis: 'strong'});
 				done++;
 			}
+			sound('success', {delay: 0.35});
 			setPhase({at: 'ready'});
 			setStatus(
 				`Saved and checked ${done === 1 ? '1 slot' : `${done} slots`}. You can unplug the camera now, then press Q on it to try them.`,
@@ -378,6 +385,7 @@ export default function FujiPage() {
 			setOwn(made);
 			setLimited(short);
 			setStatus('These pictures are your photo now.');
+			sound('success');
 			setPhase({at: 'ready'});
 		} catch (error) {
 			made.forEach(url => URL.revokeObjectURL(url));
@@ -388,6 +396,7 @@ export default function FujiPage() {
 	}
 
 	function pick(look: Choice | null) {
+		sound(look ? 'shutter' : 'dial');
 		setStatus('');
 		setPicks(before => {
 			const next = new Map(before);
@@ -408,6 +417,7 @@ export default function FujiPage() {
 			.map(({look}) => look);
 		const kept = slots.filter(isOwn);
 		const rest = slots.filter(slot => !isOwn(slot));
+		sound(rest.length > 0 ? 'wind' : 'warning');
 
 		setPicks(new Map(rest.map(({number}, i) => [number, deck[i]!])));
 		if (rest[0] && !rest.some(({number}) => number === selected)) setSelected(rest[0].number);
@@ -478,7 +488,10 @@ export default function FujiPage() {
 									dashed={empty}
 									pulse={phase.at === 'writing' && phase.slot === slot.number}
 									disabled={working}
-									onClick={() => setSelected(slot.number)}
+									onClick={() => {
+										sound('dial');
+										setSelected(slot.number);
+									}}
 								/>
 							</li>
 						);
@@ -545,32 +558,35 @@ export default function FujiPage() {
 					<h2 className="mb-2 font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
 						Pick a look for C{current.number}
 					</h2>
-					<ul className="-mx-1.5 grid list-none grid-cols-3 p-0 sm:grid-cols-4 xl:grid-cols-5">
-						<li>
-							<Tile
-								picture={null}
-								blank={!connected || current.name === '' ? 'No look' : 'Keep it as it is'}
-								title={(connected && current.name) || 'Leave it alone'}
-								active={!picked && idIn(current) === null}
-								dashed
-								disabled={working}
-								onClick={() => pick(null)}
-							/>
-						</li>
-						{choices.map((look, i) => (
-							<li key={look.id}>
-								<Tile
-									picture={thumbnail(look.id)}
-									blank=""
-									title={look.title}
-									note={recipes[i]!.use}
-									active={look.id === lookId}
-									disabled={working}
-									onClick={() => pick(look)}
-								/>
-							</li>
-						))}
-					</ul>
+					{picked && (
+						<PillButton onClick={() => pick(null)} disabled={working}>
+							{connected && current.name !== ''
+								? `Keep ${current.name}`
+								: `Leave C${current.number} alone`}
+						</PillButton>
+					)}
+					{groups.map(group => (
+						<section key={group} aria-label={group} className="mt-3">
+							<h3 className={boxHd}>{group}</h3>
+							<ul className="-mx-1.5 grid list-none grid-cols-3 p-0 sm:grid-cols-4 xl:grid-cols-5">
+								{recipes.map((recipe, i) =>
+									recipe.group === group ? (
+										<li key={recipe.id}>
+											<Tile
+												picture={thumbnail(recipe.id)}
+												blank=""
+												title={recipe.title}
+												note={recipe.use}
+												active={recipe.id === lookId}
+												disabled={working}
+												onClick={() => pick(choices[i]!)}
+											/>
+										</li>
+									) : null,
+								)}
+							</ul>
+						</section>
+					))}
 				</section>
 
 				{recipe && (

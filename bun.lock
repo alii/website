@@ -6,6 +6,7 @@
       "name": "website",
       "dependencies": {
         "@altano/satori-fit-text": "^3.2.1",
+        "@anaarsonist/ruido": "^0.2.3",
         "@c-side/next": "^1.0.0",
         "@fontsource/iosevka": "^6.0.0",
         "@marsidev/react-turnstile": "^1.7.0",
@@ -64,6 +65,8 @@
     "@alloc/quick-lru": ["@alloc/quick-lru@5.3.0", "", {}, "sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA=="],
 
     "@altano/satori-fit-text": ["@altano/satori-fit-text@3.2.1", "", { "dependencies": { "@svgdotjs/svg.js": "^3.2.8", "debug": "^4.4.3", "satori": "^0.63.2", "svgdom": "^0.1.29" }, "peerDependencies": { "@types/react": "19.x.x" } }, "sha512-4aa0ljrwzE0D6XVR/BMg8uiVIlN9QRen4vrGKNTvtKlUdDzpSE3UWqaZKkCmNKrwBX342EOMVF7JRMTIyAVKQA=="],
+
+    "@anaarsonist/ruido": ["@anaarsonist/ruido@0.2.3", "", { "peerDependencies": { "react": ">=18", "vue": ">=3" }, "optionalPeers": ["react", "vue"] }, "sha512-UOJY6E8SyqQfvb6ZUadmXKvDbr/887Yb2fhQnZXUrouhbHCfJ1bzNrA8Hhtr9FLNmVS0ogL7zYjYAc11RLeg/w=="],
 
     "@babel/code-frame": ["@babel/code-frame@7.29.20", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.20", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA=="],
 
