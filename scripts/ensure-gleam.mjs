@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const VERSION = process.env.GLEAM_VERSION ?? '1.18.0';
+const VERSION = process.env.GLEAM_VERSION ?? '1.19.2';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const binDir = process.env.GLEAM_INSTALL_DIR ?? path.join(root, 'node_modules', '.bin');
 const installed = path.join(binDir, process.platform === 'win32' ? 'gleam.exe' : 'gleam');
