@@ -1,5 +1,6 @@
 import clsx from 'clsx';
 import type {ReactNode} from 'react';
+import {clicks, type Click} from './sounds';
 
 // The padding around the pill is part of the button, so there are no dead spots between them
 export const pillButton =
@@ -18,15 +19,23 @@ export function PillButton({
 	onClick,
 	disabled,
 	solid,
+	click,
 	children,
 }: {
 	readonly onClick: () => void;
+	/** The sound it makes. Without one it's silent. */
+	readonly click?: Click;
 	readonly disabled?: boolean;
 	readonly solid?: boolean;
 	readonly children: ReactNode;
 }) {
 	return (
-		<button type="button" className={pillButton} onClick={onClick} disabled={disabled}>
+		<button
+			type="button"
+			className={pillButton}
+			{...(click ? clicks(click, onClick) : {onClick})}
+			disabled={disabled}
+		>
 			<span className={pill(solid)}>{children}</span>
 		</button>
 	);

@@ -11,7 +11,7 @@ import {pill, PillButton, pillButton, PillFile} from '../fuji/pill';
 import {CameraProblem, type ProblemKind} from '../fuji/ptp';
 import {choices, groups, recipes, recognise, type Choice} from '../fuji/recipes';
 import {describe, encode, filmName} from '../fuji/settings';
-import {sound} from '../fuji/sounds';
+import {clicks, sound, type Click} from '../fuji/sounds';
 import {Viewer} from '../fuji/viewer';
 import {muted, row, rowLabel} from '../ui';
 
@@ -58,6 +58,7 @@ function Tile({
 	pulse,
 	disabled,
 	shape,
+	click,
 	onClick,
 }: {
 	/** Without one we show the blank text instead. */
@@ -72,6 +73,7 @@ function Tile({
 	readonly disabled: boolean;
 	/** Tailwind classes for how big the picture is. */
 	readonly shape: string;
+	readonly click: Click;
 	readonly onClick: () => void;
 }) {
 	return (
@@ -79,7 +81,7 @@ function Tile({
 			type="button"
 			aria-pressed={active}
 			disabled={disabled}
-			onClick={onClick}
+			{...clicks(click, onClick)}
 			className="group block w-full cursor-pointer p-1 text-left leading-snug outline-none disabled:cursor-default sm:p-1.5"
 		>
 			<span
@@ -94,7 +96,7 @@ function Tile({
 				)}
 			>
 				{picture ? (
-					<Image unoptimized src={picture} alt="" fill className="object-cover" />
+					<Image unoptimized draggable={false} src={picture} alt="" fill className="object-cover" />
 				) : (
 					<span className={clsx(muted, corner && 'max-sm:hidden')}>{blank}</span>
 				)}
@@ -400,7 +402,6 @@ export default function FujiPage() {
 	}
 
 	function pick(look: Choice | null) {
-		sound(look ? 'shutter' : 'dial');
 		setProblem(null);
 		setStatus('');
 		setPicks(before => {
@@ -590,10 +591,8 @@ export default function FujiPage() {
 											dashed={empty}
 											pulse={phase.at === 'writing' && phase.slot === slot.number}
 											disabled={working}
-											onClick={() => {
-												sound('dial');
-												setSelected(slot.number);
-											}}
+											click="dial"
+											onClick={() => setSelected(slot.number)}
 										/>
 									</li>
 								);
@@ -623,7 +622,7 @@ export default function FujiPage() {
 						<h2 className="font-serif text-lg leading-tight font-semibold text-stone-900 dark:text-stone-100">
 							Looks for C{current.number}
 						</h2>
-						<PillButton onClick={() => pick(null)} disabled={!picked || working}>
+						<PillButton click="dial" onClick={() => pick(null)} disabled={!picked || working}>
 							Undo
 						</PillButton>
 					</div>
@@ -637,10 +636,7 @@ export default function FujiPage() {
 								key={name}
 								type="button"
 								aria-pressed={name === group}
-								onClick={() => {
-									sound('dial');
-									setGroup(name);
-								}}
+								{...clicks('dial', () => setGroup(name))}
 								className={clsx(row, 'shrink-0 cursor-pointer py-1 pr-1.5')}
 							>
 								<span
@@ -673,6 +669,7 @@ export default function FujiPage() {
 										note={recipe.use}
 										active={recipe.id === lookId}
 										disabled={working}
+										click="shutter"
 										onClick={() => pick(choices[i]!)}
 									/>
 								</li>
