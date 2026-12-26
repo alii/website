@@ -41,6 +41,21 @@ const config = {
 		],
 	},
 
+	async headers() {
+		return [
+			{
+				// Otherwise browsers check with us every time they show one
+				source: '/fuji/:picture',
+				headers: [
+					{
+						key: 'Cache-Control',
+						value: 'public, max-age=86400, stale-while-revalidate=604800',
+					},
+				],
+			},
+		];
+	},
+
 	async redirects() {
 		return [
 			{

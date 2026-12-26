@@ -1,39 +1,41 @@
 import Image from 'next/image';
 import {useState} from 'react';
 
+export interface Photo {
+	readonly large: string;
+	/** Already loaded for the list of looks, so it can show straight away. */
+	readonly small: string;
+}
+
+/** Shows the small photo until the large one is here. */
+function Photo({photo: {large, small}, alt}: {readonly photo: Photo; readonly alt: string}) {
+	return (
+		<>
+			<Image unoptimized src={small} alt="" fill className="object-cover" />
+			{/* A new key, or the last look would stay up while this one loads */}
+			<Image key={large} unoptimized priority src={large} alt={alt} fill className="object-cover" />
+		</>
+	);
+}
+
 /** A photo you can drag across to compare how it was shot with a look. */
 export function Viewer({
 	before,
 	after,
 	title,
 }: {
-	readonly before: string;
-	readonly after: string;
+	readonly before: Photo;
+	readonly after: Photo;
 	readonly title: string;
 }) {
 	const [split, setSplit] = useState(35);
 
 	return (
 		<div className="tiny:aspect-auto tiny:w-full relative aspect-[2/3] h-full max-h-full min-h-0 max-w-full overflow-hidden bg-black leading-none">
-			<Image
-				unoptimized
-				priority
-				src={after}
-				alt={`The example photo in ${title}`}
-				width={900}
-				height={1350}
-				className="size-full object-cover"
-			/>
-			<Image
-				unoptimized
-				priority
-				src={before}
-				alt=""
-				width={900}
-				height={1350}
-				className="absolute inset-0 size-full object-cover"
-				style={{clipPath: `inset(0 ${100 - split}% 0 0)`}}
-			/>
+			<Photo photo={after} alt={`The example photo in ${title}`} />
+			<div className="absolute inset-0" style={{clipPath: `inset(0 ${100 - split}% 0 0)`}}>
+				<Photo photo={before} alt="" />
+			</div>
 
 			<input
 				type="range"

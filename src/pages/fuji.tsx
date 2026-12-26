@@ -69,6 +69,7 @@ function LookTile({
 	note,
 	active,
 	disabled,
+	onAim,
 	onClick,
 }: {
 	readonly picture: string;
@@ -76,6 +77,8 @@ function LookTile({
 	readonly note: string;
 	readonly active: boolean;
 	readonly disabled: boolean;
+	/** They look about to pick it. */
+	readonly onAim: () => void;
 	readonly onClick: () => void;
 }) {
 	return (
@@ -84,6 +87,8 @@ function LookTile({
 			aria-pressed={active}
 			disabled={disabled}
 			{...clicks('shutter', onClick)}
+			onPointerEnter={onAim}
+			onFocus={onAim}
 			className="group block w-full cursor-pointer p-1 text-left leading-snug outline-none disabled:cursor-default"
 		>
 			<span
@@ -316,8 +321,9 @@ export default function FujiPage() {
 	const connected = phase.at !== 'idle' && phase.at !== 'connecting';
 	const working = phase.at === 'writing' || phase.at === 'developing';
 
-	const picture = (id: string) => own.get(id) ?? `/fuji/${id}.webp`;
+	const picture = (id: string) => own.get(id) ?? `/fuji/${id}.avif`;
 	const thumbnail = (id: string) => own.get(id) ?? `/fuji/${id}-small.webp`;
+	const photo = (id: string) => ({large: picture(id), small: thumbnail(id)});
 
 	function forget() {
 		camera.current = null;
@@ -646,11 +652,7 @@ export default function FujiPage() {
 						{recipe ? (
 							<>
 								<div className="tiny:p-2 flex min-h-0 flex-1 items-center justify-center px-3 pt-3">
-									<Viewer
-										before={picture(AS_SHOT)}
-										after={picture(recipe.id)}
-										title={recipe.title}
-									/>
+									<Viewer before={photo(AS_SHOT)} after={photo(recipe.id)} title={recipe.title} />
 								</div>
 								{showSettings && (
 									<div className="tiny:fixed tiny:inset-3 tiny:w-auto tiny:bg-neutral-900 absolute top-3 right-3 bottom-16 z-20 w-[min(320px,calc(100%-1.5rem))] overflow-y-auto border border-neutral-700 bg-neutral-900/95 text-[13px] leading-tight">
@@ -841,6 +843,9 @@ export default function FujiPage() {
 									note={recipe.use}
 									active={recipe.id === lookId}
 									disabled={working}
+									onAim={() => {
+										new window.Image().src = picture(recipe.id);
+									}}
 									onClick={() => pick(choices[recipes.indexOf(recipe)]!)}
 								/>
 							</li>
