@@ -695,6 +695,11 @@ export default function FujiPage() {
 										? 'Tap any look to try it here. Nothing changes on your camera until you save.'
 										: 'Your camera has seven slots for looks. Tap a slot, then tap a look to try it.'}
 								</p>
+								{supported && !connected && (
+									<p className={clsx(muted, 'tiny:block hidden text-[13px]')}>
+										Connecting may void your camera&apos;s warranty.
+									</p>
+								)}
 								<div className="tiny:pt-1 pt-3 pl-2">
 									<PillLink href="https://fujixweekly.com">Recipes by Fuji X Weekly</PillLink>
 								</div>
@@ -749,7 +754,7 @@ export default function FujiPage() {
 								muted,
 								'min-h-[2.2em] bg-neutral-950 px-4 py-1.5 text-[13px] leading-snug text-pretty max-md:empty:hidden [@media(max-height:600px)]:empty:hidden',
 								// Only a tip, and the photo needs the room more
-								!status && 'short:hidden',
+								!status && (supported === false ? 'short:hidden' : 'tiny:hidden'),
 							)}
 						>
 							{status ||
@@ -757,9 +762,13 @@ export default function FujiPage() {
 									? 'You can still look through all the looks here. To put them on your camera, open this page on a computer.'
 									: !connected && (
 											<>
-												Before you connect, set <b>Connection mode</b> on the camera to{' '}
-												<b>USB RAW conv./backup restore</b>. It&apos;s in the spanner menu, under{' '}
-												<b>Network/USB setting</b>.
+												<span className="short:hidden">
+													Before you connect, set <b>Connection mode</b> on the camera to{' '}
+													<b>USB RAW conv./backup restore</b>. It&apos;s in the spanner menu, under{' '}
+													<b>Network/USB setting</b>.{' '}
+												</span>
+												Fujifilm may not honour your warranty if you connect unofficial tools like
+												this one.
 											</>
 										))}
 						</p>
@@ -928,8 +937,12 @@ export default function FujiPage() {
 					</p>
 					<p>
 						I made this for my X100VI and haven&apos;t tried any other camera. It isn&apos;t made by
-						Fujifilm, so use it at your own risk. Your photos and settings stay between your browser
-						and your camera.
+						Fujifilm, so use it at your own risk. Fujifilm may not honour your warranty if you
+						connect unofficial tools like this one, and{' '}
+						<ExternalLink href="https://fujixweekly.com/2026/06/08/your-cameras-warranty-might-be-voided/">
+							Fuji X Weekly explains why
+						</ExternalLink>
+						. Your photos and settings stay between your browser and your camera.
 					</p>
 					<p>
 						The recipes are by{' '}
