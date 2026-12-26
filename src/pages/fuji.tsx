@@ -9,7 +9,7 @@ import {Camera, type Slot} from '../fuji/camera';
 import {Modal} from '../fuji/modal';
 import {PillButton, PillFile} from '../fuji/pill';
 import {CameraProblem, type ProblemKind} from '../fuji/ptp';
-import {choices, groups, recipes, recognise, unpictured, type Choice} from '../fuji/recipes';
+import {choices, groups, recipes, recognise, type Choice} from '../fuji/recipes';
 import {search} from '../fuji/search';
 import {describe, encode, filmName} from '../fuji/settings';
 import {clicks, sound} from '../fuji/sounds';
@@ -71,7 +71,7 @@ function LookTile({
 	disabled,
 	onClick,
 }: {
-	readonly picture: string | null;
+	readonly picture: string;
 	readonly title: string;
 	readonly note: string;
 	readonly active: boolean;
@@ -93,13 +93,7 @@ function LookTile({
 					active ? 'ring-2 ring-amber-400' : 'ring-neutral-300 group-enabled:group-hover:ring-1',
 				)}
 			>
-				{picture ? (
-					<Image unoptimized draggable={false} src={picture} alt="" fill className="object-cover" />
-				) : (
-					<span className="absolute inset-0 flex items-center justify-center p-2 text-center text-[12px] leading-tight text-neutral-400">
-						No picture yet
-					</span>
-				)}
+				<Image unoptimized draggable={false} src={picture} alt="" fill className="object-cover" />
 			</span>
 			<span
 				className={clsx(
@@ -322,9 +316,8 @@ export default function FujiPage() {
 	const connected = phase.at !== 'idle' && phase.at !== 'connecting';
 	const working = phase.at === 'writing' || phase.at === 'developing';
 
-	const picture = (id: string) => own.get(id) ?? (unpictured.has(id) ? null : `/fuji/${id}.webp`);
-	const thumbnail = (id: string) =>
-		own.get(id) ?? (unpictured.has(id) ? null : `/fuji/${id}-small.webp`);
+	const picture = (id: string) => own.get(id) ?? `/fuji/${id}.webp`;
+	const thumbnail = (id: string) => own.get(id) ?? `/fuji/${id}-small.webp`;
 
 	function forget() {
 		camera.current = null;
@@ -555,7 +548,6 @@ export default function FujiPage() {
 	const picked = picks.get(selected);
 	const lookId = picked ? picked.id : idIn(current);
 	const recipe = recipes.find(({id}) => id === lookId);
-	const after = recipe && picture(recipe.id);
 	const replaced = slots.filter(slot => isOwn(slot) && picks.has(slot.number));
 
 	return (
@@ -654,19 +646,11 @@ export default function FujiPage() {
 						{recipe ? (
 							<>
 								<div className="tiny:p-2 flex min-h-0 flex-1 items-center justify-center px-3 pt-3">
-									{after ? (
-										<Viewer before={picture(AS_SHOT)!} after={after} title={recipe.title} />
-									) : (
-										<p
-											className={clsx(
-												muted,
-												'tiny:text-[13px] max-w-xs text-center text-[15px] leading-snug text-pretty',
-											)}
-										>
-											There&apos;s no picture of this one yet, but you can still save it.{' '}
-											<ExternalLink href={recipe.source}>See photos on Fuji X Weekly</ExternalLink>
-										</p>
-									)}
+									<Viewer
+										before={picture(AS_SHOT)}
+										after={picture(recipe.id)}
+										title={recipe.title}
+									/>
 								</div>
 								{showSettings && (
 									<div className="tiny:fixed tiny:inset-3 tiny:w-auto tiny:bg-neutral-900 absolute top-3 right-3 bottom-16 z-20 w-[min(320px,calc(100%-1.5rem))] overflow-y-auto border border-neutral-700 bg-neutral-900/95 text-[13px] leading-tight">

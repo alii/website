@@ -442,8 +442,8 @@ export const recipes: readonly Recipe[] = [
 		id: 'beware-my-velvia',
 		name: 'BEWAREMYVELVIA',
 		title: 'BewareMyVelvia',
-		use: 'Deep, bold landscapes',
-		group: 'Sun',
+		use: 'Wild teal, on purpose',
+		group: 'Vintage',
 		source:
 			'https://fujixweekly.com/2026/01/13/bewaremyvelvia-a-fujifilm-film-simulation-recipe-for-x-trans-iv-v/',
 		look: {
@@ -1855,34 +1855,6 @@ export const recipes: readonly Recipe[] = [
 		},
 	},
 ];
-
-/** Looks my camera hasn't made an example picture for yet. */
-export const unpictured: ReadonlySet<string> = new Set([
-	'atlantic-sunrise',
-	'beware-my-velvia',
-	'ektachrome-e100vs',
-	'summer-sun',
-	'classic-color',
-	'super-hg',
-	'kinacolor-26',
-	'kodak-negative',
-	'reala-ace',
-	'cinestill-400d-v1',
-	'cinestill-800t-v2',
-	'pushed-cinestill-800t',
-	'expired-100t',
-	'indoor-angouleme',
-	'vintage-eterna',
-	'1960-chrome',
-	'1970s-summer',
-	'1971-kodak',
-	'emulsion-86',
-	'farbwelt-200',
-	'nostalgia-negative',
-	'vericolor-warm',
-	'summer-of-59',
-	't-max-100-hard',
-]);
 
 export interface Choice {
 	/** The recipe it came from, if it's one of ours. */
