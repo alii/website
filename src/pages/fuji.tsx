@@ -1,19 +1,19 @@
 import clsx from 'clsx';
 import Head from 'next/head';
 import Image from 'next/image';
+import Link from 'next/link';
 import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {ExternalLink} from '../components/external-link';
-import {Layout} from '../components/layout';
 import {Note} from '../components/note';
 import {fromBackup, toBackup} from '../fuji/backup';
 import {Camera, type Slot} from '../fuji/camera';
-import {PillButton, PillFile} from '../fuji/pill';
+import {pill, PillButton, pillButton, PillFile} from '../fuji/pill';
 import {CameraProblem, type ProblemKind} from '../fuji/ptp';
 import {choices, groups, recipes, recognise, type Choice} from '../fuji/recipes';
 import {describe, encode, filmName} from '../fuji/settings';
 import {sound} from '../fuji/sounds';
 import {Viewer} from '../fuji/viewer';
-import {boxHd, muted, pageTitle} from '../ui';
+import {muted, row, rowLabel} from '../ui';
 
 const AS_SHOT = 'as-shot';
 
@@ -57,6 +57,7 @@ function Tile({
 	dashed,
 	pulse,
 	disabled,
+	shape,
 	onClick,
 }: {
 	/** Without one we show the blank text instead. */
@@ -69,6 +70,8 @@ function Tile({
 	readonly dashed?: boolean;
 	readonly pulse?: boolean;
 	readonly disabled: boolean;
+	/** Tailwind classes for how big the picture is. */
+	readonly shape: string;
 	readonly onClick: () => void;
 }) {
 	return (
@@ -77,11 +80,12 @@ function Tile({
 			aria-pressed={active}
 			disabled={disabled}
 			onClick={onClick}
-			className="group block w-full cursor-pointer p-1.5 text-left outline-none disabled:cursor-default"
+			className="group block w-full cursor-pointer p-1 text-left leading-snug outline-none disabled:cursor-default sm:p-1.5"
 		>
 			<span
 				className={clsx(
-					'relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-lg border p-2 text-center text-[14px] leading-snug outline-offset-2 outline-orange-700 group-focus-visible:outline-2 dark:outline-orange-300',
+					'relative flex items-center justify-center overflow-hidden rounded-md border p-1 text-center text-[13px] leading-snug outline-offset-2 outline-orange-700 group-focus-visible:outline-2 dark:outline-orange-300',
+					shape,
 					active
 						? 'border-transparent outline-3'
 						: 'border-stone-300 group-enabled:group-hover:border-stone-600 dark:border-stone-700 dark:group-enabled:group-hover:border-stone-300',
@@ -92,19 +96,17 @@ function Tile({
 				{picture ? (
 					<Image unoptimized src={picture} alt="" fill className="object-cover" />
 				) : (
-					<span className={muted}>{blank}</span>
+					<span className={clsx(muted, corner && 'max-sm:hidden')}>{blank}</span>
 				)}
 				{corner && (
-					<span className="absolute top-1.5 left-1.5 rounded bg-black/65 px-2 py-1 leading-none font-bold text-white">
+					<span className="absolute top-1 left-1 rounded bg-black/65 px-1.5 py-1 text-[12px] leading-none font-bold text-white">
 						{corner}
 					</span>
 				)}
 			</span>
-			<span className="mt-1.5 block truncate text-[14px] leading-snug">{title}</span>
+			<span className="mt-1 block truncate text-[13px]">{title}</span>
 			{note !== undefined && (
-				<span className={clsx(muted, 'block min-h-[1.4em] truncate text-[13px] leading-snug')}>
-					{note}
-				</span>
+				<span className={clsx(muted, 'block min-h-[1.4em] truncate text-[12px]')}>{note}</span>
 			)}
 		</button>
 	);
@@ -209,6 +211,8 @@ export default function FujiPage() {
 	const [limited, setLimited] = useState(false);
 	const [problem, setProblem] = useState<{kind: ProblemKind; message: string} | null>(null);
 	const [status, setStatus] = useState('');
+	const [group, setGroup] = useState<(typeof groups)[number]>(groups[0]);
+	const about = useRef<HTMLDialogElement>(null);
 
 	const connected = phase.at !== 'idle' && phase.at !== 'connecting';
 	const working = phase.at === 'writing' || phase.at === 'developing';
@@ -397,6 +401,7 @@ export default function FujiPage() {
 
 	function pick(look: Choice | null) {
 		sound(look ? 'shutter' : 'dial');
+		setProblem(null);
 		setStatus('');
 		setPicks(before => {
 			const next = new Map(before);
@@ -437,24 +442,34 @@ export default function FujiPage() {
 	const recipe = recipes.find(({id}) => id === lookId);
 	const replaced = slots.filter(slot => isOwn(slot) && picks.has(slot.number));
 
-	return (
-		<Layout wide>
-			<Head>
-				<title>Fuji recipes</title>
-				<meta
-					name="description"
-					content="See film looks on a real photo, then put them on your Fujifilm camera over USB."
-				/>
-			</Head>
+	const cameraButtons = connected ? (
+		<>
+			<PillButton onClick={shuffle} disabled={working}>
+				Shuffle
+			</PillButton>
+			<PillButton onClick={() => void disconnect()} disabled={working}>
+				Disconnect
+			</PillButton>
+			<PillButton solid onClick={() => void save()} disabled={picks.size === 0 || working}>
+				{phase.at === 'writing'
+					? `Saving C${phase.slot}…`
+					: picks.size === 0
+						? 'Nothing to save'
+						: `Save ${picks.size === 1 ? '1 change' : `${picks.size} changes`}`}
+			</PillButton>
+		</>
+	) : (
+		<PillButton solid onClick={() => void connect()} disabled={!supported || phase.at !== 'idle'}>
+			{phase.at !== 'connecting'
+				? 'Connect camera'
+				: phase.busy
+					? 'Waiting for the camera…'
+					: 'Reading your camera…'}
+		</PillButton>
+	);
 
-			<header className="mb-6 max-w-[650px] text-pretty">
-				<h1 className={`mb-2 ${pageTitle}`}>Fuji recipes</h1>
-				<p>
-					Your Fujifilm camera has seven slots for film looks. Tap a slot, pick a look for it, then
-					save them to your camera.
-				</p>
-			</header>
-
+	const messages = (
+		<>
 			{supported === false && (
 				<Note variant="info" title="Try another browser">
 					<p>
@@ -463,206 +478,284 @@ export default function FujiPage() {
 					</p>
 				</Note>
 			)}
+			{phase.at === 'connecting' && phase.busy && <Busy />}
+			{replaced.length > 0 && phase.at === 'ready' && (
+				<Note variant="warning" title="Check before you save">
+					<p>
+						This replaces {replaced.map(({number, name}) => `${name} in C${number}`).join(', ')}. Do
+						you want to download a backup first, so you can put it back later?
+					</p>
+					<PillButton onClick={downloadBackup}>Download a backup</PillButton>
+				</Note>
+			)}
+			{problem && <Problem {...problem} />}
+		</>
+	);
 
-			<section aria-label="Slots">
-				<ul className="-mx-1.5 grid list-none grid-cols-4 p-0 lg:grid-cols-7">
-					{shownSlots.map(slot => {
-						const change = picks.get(slot.number);
-						const id = change ? change.id : idIn(slot);
-						const empty = !change && slot.name === '';
-						return (
-							<li key={slot.number}>
-								<Tile
-									corner={`C${slot.number}`}
-									picture={id ? thumbnail(id) : null}
-									blank={
-										empty
-											? connected
-												? 'Empty'
-												: 'Pick a look'
-											: filmName((change ?? slot).settings)
-									}
-									title={change?.title ?? (slot.name || '\u00a0')}
-									note={change ? 'Not saved yet' : ''}
-									active={slot.number === current.number}
-									dashed={empty}
-									pulse={phase.at === 'writing' && phase.slot === slot.number}
-									disabled={working}
-									onClick={() => {
-										sound('dial');
-										setSelected(slot.number);
-									}}
-								/>
-							</li>
-						);
-					})}
-				</ul>
+	return (
+		<div className="flex h-dvh flex-col overflow-hidden">
+			<Head>
+				<title>Fuji recipes</title>
+				<meta
+					name="description"
+					content="See film looks on a real photo, then put them on your Fujifilm camera over USB."
+				/>
+			</Head>
 
-				<div className="mt-3 flex flex-wrap items-center">
-					{connected ? (
-						<>
-							<PillButton solid onClick={() => void save()} disabled={picks.size === 0 || working}>
-								{phase.at === 'writing'
-									? `Saving C${phase.slot}…`
-									: picks.size === 0
-										? 'Nothing to save yet'
-										: `Save ${picks.size === 1 ? '1 change' : `${picks.size} changes`} to camera`}
-							</PillButton>
-							<PillButton onClick={shuffle} disabled={working}>
-								Shuffle
-							</PillButton>
-							<PillButton onClick={() => void disconnect()} disabled={working}>
-								Disconnect
-							</PillButton>
-						</>
-					) : (
-						<PillButton
-							solid
-							onClick={() => void connect()}
-							disabled={!supported || phase.at !== 'idle'}
+			<header className="flex shrink-0 flex-wrap items-center border-b border-stone-200 px-3 py-1.5 sm:px-4 dark:border-stone-800">
+				<Link href="/" className={clsx(row, 'py-1 pr-3 text-[14px]')}>
+					<span className={clsx(rowLabel, 'group-hover:underline')}>alistair.sh</span>
+				</Link>
+				<h1 className="font-serif text-xl leading-tight font-semibold text-stone-900 max-sm:sr-only dark:text-stone-100">
+					Fuji recipes
+				</h1>
+				<button
+					type="button"
+					onClick={() => about.current?.showModal()}
+					className={clsx(row, 'cursor-pointer px-3 py-1 text-[14px]')}
+				>
+					<span className={clsx(rowLabel, muted, 'group-hover:underline')}>About and backups</span>
+				</button>
+				<div className="ml-auto flex items-center">{cameraButtons}</div>
+			</header>
+
+			<main className="flex min-h-0 flex-1 flex-col md:flex-row">
+				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+					<section
+						aria-label="Close up"
+						className="relative flex min-h-0 flex-1 items-center justify-center gap-8 p-3 sm:p-4"
+					>
+						{recipe ? (
+							<>
+								<Viewer before={picture(AS_SHOT)} after={picture(recipe.id)} title={recipe.title} />
+								<div className="w-60 shrink-0 max-lg:hidden">
+									<h2 className="font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
+										{recipe.title}
+									</h2>
+									<p className="mb-2 leading-snug">{recipe.use}</p>
+									<dl className="grid grid-cols-[auto_1fr] gap-x-4 text-[13px] leading-relaxed">
+										{describe(encode(recipe.look)).map(([name, value]) => (
+											<div key={name} className="contents">
+												<dt className={muted}>{name}</dt>
+												<dd>{value}</dd>
+											</div>
+										))}
+									</dl>
+									<p className="mt-2 text-[13px] leading-snug">
+										<ExternalLink href={recipe.source}>More photos on Fuji X Weekly</ExternalLink>
+									</p>
+								</div>
+							</>
+						) : (
+							<div className="max-w-sm text-center leading-snug text-pretty">
+								<p className="font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
+									{connected && current.name !== ''
+										? `C${current.number} has your own look, ${current.name}`
+										: `Pick a look for C${current.number}`}
+								</p>
+								<p className={clsx(muted, 'mt-2 text-[15px]')}>
+									{connected
+										? 'Tap any look to try it here. Nothing changes on your camera until you save.'
+										: 'Your camera has seven slots for looks. Tap a slot, then tap a look to try it.'}
+								</p>
+							</div>
+						)}
+					</section>
+
+					<div className="max-h-[45%] shrink-0 overflow-y-auto px-4 *:my-2 empty:hidden [&_.not-prose]:my-2">
+						{messages}
+					</div>
+
+					<section
+						aria-label="Slots"
+						className="shrink-0 border-t border-stone-200 px-2 pt-1 sm:px-3 dark:border-stone-800"
+					>
+						<ul className="grid list-none grid-cols-7 p-0">
+							{shownSlots.map(slot => {
+								const change = picks.get(slot.number);
+								const id = change ? change.id : idIn(slot);
+								const empty = !change && slot.name === '';
+								return (
+									<li key={slot.number} className="min-w-0">
+										<Tile
+											shape="h-14 sm:h-20 lg:h-24"
+											corner={`C${slot.number}`}
+											picture={id ? thumbnail(id) : null}
+											blank={
+												empty ? (connected ? 'Empty' : '') : filmName((change ?? slot).settings)
+											}
+											title={change?.title ?? (slot.name || '\u00a0')}
+											note={change ? 'Not saved' : ''}
+											active={slot.number === current.number}
+											dashed={empty}
+											pulse={phase.at === 'writing' && phase.slot === slot.number}
+											disabled={working}
+											onClick={() => {
+												sound('dial');
+												setSelected(slot.number);
+											}}
+										/>
+									</li>
+								);
+							})}
+						</ul>
+						<p
+							role="status"
+							className={clsx(muted, 'min-h-[1.5em] px-1.5 pb-1 text-[13px] leading-normal')}
 						>
-							{phase.at !== 'connecting'
-								? 'Connect camera'
-								: phase.busy
-									? 'Waiting for the camera…'
-									: 'Reading your camera…'}
-						</PillButton>
-					)}
-					<p role="status" className="py-1 text-[15px] leading-normal">
-						{status}
-					</p>
-				</div>
-
-				{!connected && supported !== false && (
-					<p className={clsx(muted, 'mt-1 max-w-[650px] text-[14px] leading-normal text-pretty')}>
-						Before you connect, set the camera&apos;s <b>Connection mode</b> to{' '}
-						<b>USB RAW conv./backup restore</b>. It&apos;s in the spanner menu, under{' '}
-						<b>Network/USB setting</b>.
-					</p>
-				)}
-				{phase.at === 'connecting' && phase.busy && <Busy />}
-				{replaced.length > 0 && phase.at === 'ready' && (
-					<Note variant="warning" title="Check before you save">
-						<p>
-							This replaces {replaced.map(({number, name}) => `${name} in C${number}`).join(', ')}.
-							Do you want to download a backup first, so you can put it back later?
-						</p>
-						<PillButton onClick={downloadBackup}>Download a backup</PillButton>
-					</Note>
-				)}
-				{problem && <Problem {...problem} />}
-			</section>
-
-			<div className="mt-10 grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-				<section aria-label="Looks">
-					<h2 className="mb-2 font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
-						Pick a look for C{current.number}
-					</h2>
-					{picked && (
-						<PillButton onClick={() => pick(null)} disabled={working}>
-							{connected && current.name !== ''
-								? `Keep ${current.name}`
-								: `Leave C${current.number} alone`}
-						</PillButton>
-					)}
-					{groups.map(group => (
-						<section key={group} aria-label={group} className="mt-3">
-							<h3 className={boxHd}>{group}</h3>
-							<ul className="-mx-1.5 grid list-none grid-cols-3 p-0 sm:grid-cols-4 xl:grid-cols-5">
-								{recipes.map((recipe, i) =>
-									recipe.group === group ? (
-										<li key={recipe.id}>
-											<Tile
-												picture={thumbnail(recipe.id)}
-												blank=""
-												title={recipe.title}
-												note={recipe.use}
-												active={recipe.id === lookId}
-												disabled={working}
-												onClick={() => pick(choices[i]!)}
-											/>
-										</li>
-									) : null,
-								)}
-							</ul>
-						</section>
-					))}
-				</section>
-
-				{recipe && (
-					<section aria-label="Close up" className="lg:sticky lg:top-6">
-						<Viewer before={picture(AS_SHOT)} after={picture(recipe.id)} title={recipe.title} />
-						<h2 className="mt-3 font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
-							{recipe.title}
-						</h2>
-						<p>{recipe.use}</p>
-						<details>
-							<summary className="group cursor-pointer py-1 text-[14px] outline-none">
-								<span className="group-hover:underline group-focus-visible:underline">
-									See the settings
-								</span>
-							</summary>
-							<dl className="grid grid-cols-[auto_1fr] gap-x-6 py-1 text-[14px] leading-relaxed">
-								{describe(encode(recipe.look)).map(([name, value]) => (
-									<div key={name} className="contents">
-										<dt className={muted}>{name}</dt>
-										<dd>{value}</dd>
-									</div>
+							{status ||
+								(!connected && supported !== false && (
+									<>
+										Before you connect, set <b>Connection mode</b> on the camera to{' '}
+										<b>USB RAW conv./backup restore</b>. It&apos;s in the spanner menu, under{' '}
+										<b>Network/USB setting</b>.
+									</>
 								))}
-							</dl>
-						</details>
-						<p className="text-[14px]">
-							<ExternalLink href={recipe.source}>See more photos on Fuji X Weekly</ExternalLink>
 						</p>
 					</section>
-				)}
-			</div>
+				</div>
 
-			{connected && (
-				<section className="mt-10">
-					<h2 className={boxHd}>extras</h2>
-					<div className="flex flex-wrap">
-						<PillFile accept=".raf" onFile={file => void develop(file)} disabled={working}>
-							{phase.at === 'developing' ? 'Developing…' : 'See the looks on my own raw photo'}
-						</PillFile>
-						<PillButton onClick={downloadBackup} disabled={working}>
-							Download backup
+				<section
+					aria-label="Looks"
+					className="flex min-h-0 shrink-0 flex-col border-stone-200 max-md:h-[42%] max-md:border-t md:w-[300px] md:border-l xl:w-[380px] dark:border-stone-800"
+				>
+					<div className="flex shrink-0 items-center justify-between px-3 pt-2 max-md:pt-1">
+						<h2 className="font-serif text-lg leading-tight font-semibold text-stone-900 dark:text-stone-100">
+							Looks for C{current.number}
+						</h2>
+						<PillButton onClick={() => pick(null)} disabled={!picked || working}>
+							Undo
 						</PillButton>
-						<PillFile
-							accept="application/json,.json"
-							onFile={file => void openBackup(file)}
-							disabled={working}
-						>
-							Open backup
-						</PillFile>
 					</div>
+					<div
+						role="group"
+						aria-label="Kinds of look"
+						className="flex shrink-0 overflow-x-auto px-3 py-1 md:flex-wrap"
+					>
+						{groups.map(name => (
+							<button
+								key={name}
+								type="button"
+								aria-pressed={name === group}
+								onClick={() => {
+									sound('dial');
+									setGroup(name);
+								}}
+								className={clsx(row, 'shrink-0 cursor-pointer py-1 pr-1.5')}
+							>
+								<span
+									className={clsx(
+										rowLabel,
+										'block rounded-full px-2.5 py-1 text-[13px] leading-snug',
+										name === group
+											? 'bg-stone-800 text-white dark:bg-stone-200 dark:text-stone-950'
+											: 'bg-stone-200/70 group-hover:bg-stone-300 dark:bg-stone-800 dark:group-hover:bg-stone-700',
+									)}
+								>
+									{name}
+								</span>
+							</button>
+						))}
+					</div>
+					<ul
+						key={group}
+						aria-label={group}
+						className="grid min-h-0 flex-1 list-none content-start overflow-auto px-2 py-1 max-md:auto-cols-[104px] max-md:grid-flow-col md:grid-cols-2 xl:grid-cols-3"
+					>
+						{recipes.map((recipe, i) =>
+							recipe.group === group ? (
+								<li key={recipe.id} className="min-w-0">
+									<Tile
+										shape="aspect-square"
+										picture={thumbnail(recipe.id)}
+										blank=""
+										title={recipe.title}
+										note={recipe.use}
+										active={recipe.id === lookId}
+										disabled={working}
+										onClick={() => pick(choices[i]!)}
+									/>
+								</li>
+							) : null,
+						)}
+					</ul>
 				</section>
-			)}
+			</main>
 
-			<p className={clsx(muted, 'mt-10 max-w-[650px] text-[14px] leading-normal text-pretty')}>
-				{own.size > 0
-					? 'Your camera made these pictures from your photo.'
-					: 'My X100VI made these pictures from one raw photo.'}{' '}
-				{(own.size === 0 || limited) &&
-					'It was shot with less dynamic range than some of the looks ask for, so your highlights may come out softer.'}
-			</p>
-			<p className={clsx(muted, 'mt-4 max-w-[650px] text-[14px] leading-normal text-pretty')}>
-				I made this for my X100VI and haven&apos;t tried any other camera. It isn&apos;t made by
-				Fujifilm, so use it at your own risk. Your photos and settings stay between your browser and
-				your camera. The recipes are by{' '}
-				<ExternalLink href="https://fujixweekly.com">Fuji X Weekly</ExternalLink>, and the example
-				photo is from <ExternalLink href="https://raw.pixls.us">raw.pixls.us</ExternalLink>. I
-				learned how the camera stores looks from{' '}
-				<ExternalLink href="https://github.com/eggricesoy/filmkit">FilmKit</ExternalLink>,{' '}
-				<ExternalLink href="https://github.com/ILFforever/fujifilm-ptp-recipes">
-					fujifilm-ptp-recipes
-				</ExternalLink>{' '}
-				and{' '}
-				<ExternalLink href="https://github.com/zgrimz/fujifilm-ptp-reference">
-					fujifilm-ptp-reference
-				</ExternalLink>
-				.
-			</p>
-		</Layout>
+			<dialog
+				ref={about}
+				aria-label="About and backups"
+				onClick={event => {
+					if (event.target === event.currentTarget) event.currentTarget.close();
+				}}
+				className="m-auto max-h-[85dvh] w-[min(560px,calc(100vw-2rem))] rounded-lg bg-[#faf8f4] p-0 text-stone-700 backdrop:bg-black/50 dark:bg-[#1c1815] dark:text-stone-300"
+			>
+				<div className="p-5 text-[15px] leading-normal text-pretty [&_p]:mb-3">
+					<h2 className="mb-2 font-serif text-2xl leading-tight font-semibold text-stone-900 dark:text-stone-100">
+						About and backups
+					</h2>
+					{connected ? (
+						<div className="mb-3 flex flex-wrap">
+							<PillFile
+								accept=".raf"
+								onFile={file => {
+									about.current?.close();
+									void develop(file);
+								}}
+								disabled={working}
+							>
+								See the looks on my own raw photo
+							</PillFile>
+							<PillButton onClick={downloadBackup} disabled={working}>
+								Download backup
+							</PillButton>
+							<PillFile
+								accept="application/json,.json"
+								onFile={file => {
+									about.current?.close();
+									void openBackup(file);
+								}}
+								disabled={working}
+							>
+								Open backup
+							</PillFile>
+						</div>
+					) : (
+						<p>Connect your camera to back up its slots, or to see the looks on your own photo.</p>
+					)}
+					<p>
+						{own.size > 0
+							? 'Your camera made these pictures from your photo.'
+							: 'My X100VI made these pictures from one raw photo.'}{' '}
+						{(own.size === 0 || limited) &&
+							'It was shot with less dynamic range than some of the looks ask for, so your highlights may come out softer.'}
+					</p>
+					<p>
+						I made this for my X100VI and haven&apos;t tried any other camera. It isn&apos;t made by
+						Fujifilm, so use it at your own risk. Your photos and settings stay between your browser
+						and your camera.
+					</p>
+					<p>
+						The recipes are by{' '}
+						<ExternalLink href="https://fujixweekly.com">Fuji X Weekly</ExternalLink>, the example
+						photo is from <ExternalLink href="https://raw.pixls.us">raw.pixls.us</ExternalLink>, and
+						the sounds are made with <ExternalLink href="https://ruido.ana.sh">Ruido</ExternalLink>.
+						I learned how the camera stores looks from{' '}
+						<ExternalLink href="https://github.com/eggricesoy/filmkit">FilmKit</ExternalLink>,{' '}
+						<ExternalLink href="https://github.com/ILFforever/fujifilm-ptp-recipes">
+							fujifilm-ptp-recipes
+						</ExternalLink>{' '}
+						and{' '}
+						<ExternalLink href="https://github.com/zgrimz/fujifilm-ptp-reference">
+							fujifilm-ptp-reference
+						</ExternalLink>
+						.
+					</p>
+					<button type="button" onClick={() => about.current?.close()} className={pillButton}>
+						<span className={pill()}>Close</span>
+					</button>
+				</div>
+			</dialog>
+		</div>
 	);
 }

@@ -14,7 +14,7 @@ export function Viewer({
 	const [split, setSplit] = useState(35);
 
 	return (
-		<div className="relative mx-auto w-fit overflow-hidden rounded-lg bg-stone-900 leading-none">
+		<div className="relative aspect-[2/3] h-full max-h-full min-h-0 max-w-full overflow-hidden rounded-lg bg-stone-900 leading-none">
 			<Image
 				unoptimized
 				priority
@@ -22,7 +22,7 @@ export function Viewer({
 				alt={`The example photo in ${title}`}
 				width={900}
 				height={1350}
-				className="block h-auto max-h-[62vh] w-auto max-w-full"
+				className="size-full object-cover"
 			/>
 			<Image
 				unoptimized
